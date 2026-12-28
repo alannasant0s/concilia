@@ -45,6 +45,8 @@ Nos dados do projeto, 509 dos 510 casos bateram com o gabarito. O outro ficou em
 ## Categorização
 
 - **Três versões, uma interface.** Palavras-chave, modelo de linguagem e simulada devolvem o mesmo JSON e passam pela mesma validação. A troca é feita no `.env`.
+- **Gemini ou Claude.** Os dois usam o mesmo prompt e o mesmo formato. O projeto usa o plano gratuito do Gemini, no qual o Google pode usar os dados enviados para melhorar os produtos dele. Isso só é aceitável aqui porque os dados são fictícios; em uma empresa real, seria preciso um plano pago ou um modelo local.
+- **Ritmo do plano gratuito.** O sistema espera entre os pedidos. Quando a cota acaba, o comando para na hora, e no dia seguinte continua de onde parou.
 - **O sistema funciona sem a API.** Uma falha manda a conta para revisão e pode ser tentada de novo. Depois de três falhas seguidas, o comando para. Contas sem sugestão também aparecem na fila.
 - **Nada é cobrado duas vezes.** Uma conta já respondida por um modelo e uma versão do prompt não é enviada de novo. Os tokens de cada chamada ficam registrados.
 - **O texto da conta não é confiável.** Fornecedor e descrição vão como dados em JSON, e o formato da resposta só permite categorias que existem. Mesmo assim, a resposta é conferida ao chegar.

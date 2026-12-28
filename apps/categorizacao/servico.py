@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.categorizacao.categorizadores import Categorizador, FalhaDoModelo, Pedido
+from apps.categorizacao.categorizadores import Categorizador, FalhaDoModelo, LimiteDeUso, Pedido
 from apps.categorizacao.models import Categorizacao
 from apps.categorizacao.validacao import interpretar
 from apps.financeiro.models import CategoriaContabil, ContaAPagar
@@ -112,7 +112,7 @@ def categorizar(categorizador: Categorizador, quantidade: int | None = None) -> 
             _registrar(nova)
             resumo.falhas += 1
             seguidas += 1
-            if seguidas == FALHAS_SEGUIDAS:
+            if seguidas == FALHAS_SEGUIDAS or isinstance(erro, LimiteDeUso):
                 resumo.interrompida = True
                 break
             continue

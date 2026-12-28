@@ -89,8 +89,10 @@ LOGOUT_REDIRECT_URL = "entrar"
 # Pasta dos PDFs, para a pessoa ver o boleto enquanto corrige a leitura.
 PASTA_BOLETOS = BASE_DIR / "dados" / "boletos"
 
-# Categorização: palavras_chave, modelo ou simulado.
+# Categorização: palavras_chave, gemini, claude ou simulado.
 CATEGORIZADOR = os.environ.get("CATEGORIZADOR", "palavras_chave")
-CATEGORIZACAO_MODELO = os.environ.get("CATEGORIZACAO_MODELO", "claude-haiku-5-5")
+CATEGORIZACAO_MODELO = os.environ.get("CATEGORIZACAO_MODELO", "")
 CATEGORIZACAO_LIMITE = os.environ.get("CATEGORIZACAO_LIMITE", "0.80")
+CATEGORIZACAO_POR_MINUTO = os.environ.get("CATEGORIZACAO_POR_MINUTO", "10")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")

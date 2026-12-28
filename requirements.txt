@@ -5,8 +5,9 @@ psycopg[binary]==3.3.11
 pdfplumber==0.11.11
 pytesseract==0.3.13
 
-# Modelo de linguagem da categorização
+# Modelos de linguagem da categorização
 anthropic==2.25.0
+google-genai==3.12.0
 
 # Imagens e PDF, usados na leitura e no gerador
 pillow==13.0.0

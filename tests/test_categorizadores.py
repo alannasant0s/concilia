@@ -4,11 +4,15 @@ from decimal import Decimal
 import anthropic
 import httpx2
 import pytest
+from google import genai
+from google.genai import types
 
 from apps.categorizacao.categorizadores import (
+    Claude,
     ConfiguracaoInvalida,
     FalhaDoModelo,
-    ModeloDeLinguagem,
+    Gemini,
+    LimiteDeUso,
     PalavrasChave,
     Pedido,
     Simulado,
@@ -116,16 +120,16 @@ def test_palavra_chave_nao_casa_com_o_meio_de_outra_palavra():
     assert interpretar(texto, CODIGOS, LIMITE).categoria is None
 
 
-# Modelo de linguagem: a biblioteca verdadeira, com uma rede de mentira
+# Claude: a biblioteca verdadeira, com uma rede de mentira
 
 
-def modelo(responder):
+def claude(responder):
     cliente = anthropic.Anthropic(
         api_key="chave-de-teste",
         max_retries=0,
         http_client=httpx2.Client(transport=httpx2.MockTransport(responder)),
     )
-    return ModeloDeLinguagem("claude-haiku-5-5", cliente=cliente)
+    return Claude("claude-haiku-5-5", cliente=cliente)
 
 
 def corpo(conteudo, stop_reason="end_turn"):
@@ -141,7 +145,7 @@ def corpo(conteudo, stop_reason="end_turn"):
     }
 
 
-def test_modelo_envia_o_pedido_e_le_a_resposta():
+def test_claude_envia_o_pedido_e_le_a_resposta():
     enviados = []
 
     def responder(requisicao):
@@ -150,7 +154,7 @@ def test_modelo_envia_o_pedido_e_le_a_resposta():
         texto = {"type": "text", "text": resposta()}
         return httpx2.Response(200, json=corpo([pensamento, texto]))
 
-    recebida = modelo(responder).categorizar(pedido("Conta de luz"))
+    recebida = claude(responder).categorizar(pedido("Conta de luz"))
 
     assert recebida.texto == resposta()
     assert (recebida.tokens_entrada, recebida.tokens_saida) == (700, 60)
@@ -163,9 +167,9 @@ def test_modelo_envia_o_pedido_e_le_a_resposta():
 
 
 @pytest.mark.parametrize("motivo", ["refusal", "max_tokens", "schema_enforcement_failed"])
-def test_resposta_incompleta_nao_e_usada(motivo):
+def test_claude_resposta_incompleta_nao_e_usada(motivo):
     conteudo = [{"type": "text", "text": resposta()}]
-    recebida = modelo(lambda _: httpx2.Response(200, json=corpo(conteudo, motivo))).categorizar(
+    recebida = claude(lambda _: httpx2.Response(200, json=corpo(conteudo, motivo))).categorizar(
         pedido("Conta de luz")
     )
 
@@ -175,22 +179,136 @@ def test_resposta_incompleta_nao_e_usada(motivo):
 
 
 @pytest.mark.parametrize("codigo", [401, 429, 500])
-def test_erro_da_api_vira_falha_sem_mostrar_a_chave(codigo):
+def test_claude_erro_vira_falha_sem_mostrar_a_chave(codigo):
     erro = {"type": "error", "error": {"type": "x", "message": "chave-de-teste recusada"}}
 
     with pytest.raises(FalhaDoModelo) as falha:
-        modelo(lambda _: httpx2.Response(codigo, json=erro)).categorizar(pedido("Luz"))
+        claude(lambda _: httpx2.Response(codigo, json=erro)).categorizar(pedido("Luz"))
 
     assert str(codigo) in str(falha.value)
     assert "chave-de-teste" not in str(falha.value)
 
 
-def test_sem_internet_vira_falha():
+def test_claude_sem_internet_vira_falha():
     def responder(requisicao):
         raise httpx2.ConnectError("sem rede")
 
     with pytest.raises(FalhaDoModelo, match="conexão"):
-        modelo(responder).categorizar(pedido("Luz"))
+        claude(responder).categorizar(pedido("Luz"))
+
+
+# Gemini: a biblioteca verdadeira, com uma rede de mentira
+
+
+def gemini(responder, **opcoes):
+    cliente = genai.Client(
+        api_key="chave-de-teste",
+        http_options=types.HttpOptions(
+            httpx_client=httpx2.Client(transport=httpx2.MockTransport(responder)),
+            retry_options=types.HttpRetryOptions(attempts=1),
+        ),
+    )
+    return Gemini("gemini-3.5-flash-lite", cliente=cliente, **{"por_minuto": 0} | opcoes)
+
+
+def interacao(status="completed", texto=None):
+    conteudo = [{"type": "text", "text": texto or resposta()}]
+    return {
+        "id": "teste",
+        "object": "interaction",
+        "model": "gemini-3.5-flash-lite",
+        "status": status,
+        "steps": [
+            {"type": "thought", "signature": "x"},
+            {"type": "model_output", "content": conteudo},
+        ],
+        "usage": {"total_input_tokens": 700, "total_output_tokens": 60, "total_thought_tokens": 40},
+    }
+
+
+def test_gemini_envia_o_pedido_e_le_a_resposta():
+    enviados = []
+
+    def responder(requisicao):
+        enviados.append(requisicao)
+        return httpx2.Response(200, json=interacao())
+
+    recebida = gemini(responder).categorizar(pedido("Conta de luz"))
+
+    assert recebida.texto == resposta()
+    # O raciocínio também é uma saída do modelo.
+    assert (recebida.tokens_entrada, recebida.tokens_saida) == (700, 100)
+    [enviada] = enviados
+    assert "chave-de-teste" not in str(enviada.url)
+    corpo_enviado = json.loads(enviada.content)
+    assert corpo_enviado["store"] is False
+    formato = corpo_enviado["response_format"]["schema"]
+    assert set(formato["properties"]["categoria"]["enum"]) == CODIGOS
+    assert json.loads(corpo_enviado["input"])["descricao"] == "Conta de luz"
+
+
+@pytest.mark.parametrize("status", ["incomplete", "failed", "budget_exceeded"])
+def test_gemini_resposta_incompleta_nao_e_usada(status):
+    recebida = gemini(lambda _: httpx2.Response(200, json=interacao(status))).categorizar(
+        pedido("Conta de luz")
+    )
+
+    assert recebida.texto == ""
+    assert recebida.problema
+    assert recebida.tokens_entrada == 700
+
+
+def erro_do_gemini(http, codigo):
+    erro = {"error": {"code": codigo, "message": "chave-de-teste recusada"}}
+    return lambda _: httpx2.Response(http, json=erro)
+
+
+@pytest.mark.parametrize("codigo", [401, 403, 500])
+def test_gemini_erro_vira_falha_sem_mostrar_a_chave(codigo):
+    with pytest.raises(FalhaDoModelo) as falha:
+        gemini(erro_do_gemini(codigo, "x")).categorizar(pedido("Luz"))
+
+    assert not isinstance(falha.value, LimiteDeUso)
+    assert str(codigo) in str(falha.value)
+    assert "chave-de-teste" not in str(falha.value)
+
+
+@pytest.mark.parametrize("codigo", ["quota_exceeded", "rate_limit_exceeded"])
+def test_gemini_limite_de_uso_tem_falha_propria(codigo):
+    with pytest.raises(LimiteDeUso):
+        gemini(erro_do_gemini(429, codigo)).categorizar(pedido("Luz"))
+
+
+def test_gemini_conteudo_bloqueado_vai_para_revisao_sem_repetir():
+    recebida = gemini(erro_do_gemini(400, "safety")).categorizar(pedido("Luz"))
+
+    assert recebida.problema
+
+
+def test_gemini_sem_internet_vira_falha():
+    def responder(requisicao):
+        raise httpx2.ConnectError("sem rede")
+
+    with pytest.raises(FalhaDoModelo, match="conexão"):
+        gemini(responder).categorizar(pedido("Luz"))
+
+
+def test_gemini_resposta_ilegivel_vira_falha():
+    with pytest.raises(FalhaDoModelo):
+        gemini(lambda _: httpx2.Response(200, text="não é json")).categorizar(pedido("Luz"))
+
+
+def test_gemini_respeita_o_ritmo_do_plano_gratuito():
+    pausas = []
+    versao = gemini(
+        lambda _: httpx2.Response(200, json=interacao()), por_minuto=10, dormir=pausas.append
+    )
+
+    versao.categorizar(pedido("Luz"))
+    versao.categorizar(pedido("Luz"))
+
+    [pausa] = pausas  # a primeira chamada não espera
+    assert 5 < pausa <= 6
 
 
 # Escolha da versão pelo .env
@@ -200,13 +318,17 @@ def test_versao_e_escolhida_pela_configuracao(settings):
     assert isinstance(criar_categorizador(), Simulado)
     settings.CATEGORIZADOR = "palavras_chave"
     assert isinstance(criar_categorizador(), PalavrasChave)
-    settings.CATEGORIZADOR = "modelo"
+    settings.CATEGORIZADOR = "gemini"
+    settings.GEMINI_API_KEY = "chave-de-teste"
+    assert criar_categorizador().modelo == "gemini-3.5-flash-lite"
+    settings.CATEGORIZADOR = "claude"
     settings.ANTHROPIC_API_KEY = "chave-de-teste"
-    settings.CATEGORIZACAO_MODELO = "claude-haiku-5-5"
     assert criar_categorizador().modelo == "claude-haiku-5-5"
+    settings.CATEGORIZACAO_MODELO = "outro-modelo"
+    assert criar_categorizador().modelo == "outro-modelo"
 
 
-@pytest.mark.parametrize("nome", ["modelo", "outro"])
+@pytest.mark.parametrize("nome", ["gemini", "claude", "outro"])
 def test_configuracao_incompleta_e_avisada(settings, nome):
     settings.CATEGORIZADOR = nome
 

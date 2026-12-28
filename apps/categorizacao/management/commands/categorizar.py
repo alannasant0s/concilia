@@ -33,6 +33,6 @@ class Command(BaseCommand):
         )
         if resumo.interrompida:
             raise CommandError(
-                "O serviço falhou várias vezes seguidas. As contas que faltam podem ser revisadas "
-                "por uma pessoa ou processadas depois, com o mesmo comando."
+                "O serviço falhou ou atingiu o limite de uso. As contas que faltam podem ser "
+                "revisadas por uma pessoa ou processadas depois, com o mesmo comando."
             )

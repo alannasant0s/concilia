@@ -6,7 +6,7 @@ import pytest
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, transaction
 
-from apps.categorizacao.categorizadores import FalhaDoModelo, Resposta, Simulado
+from apps.categorizacao.categorizadores import FalhaDoModelo, LimiteDeUso, Resposta, Simulado
 from apps.categorizacao.models import Categorizacao
 from apps.categorizacao.servico import (
     DecisaoDesatualizada,
@@ -115,6 +115,23 @@ def test_api_fora_do_ar_manda_para_revisao_e_para_de_insistir(contas):
     assert "sem conexão com a API" in atual(contas[0]).motivos[0]
 
 
+def test_limite_de_uso_para_na_hora_e_continua_depois(contas):
+    chamadas = []
+
+    def responder(pedido):
+        chamadas.append(1)
+        if len(chamadas) == 3:
+            raise LimiteDeUso("limite de uso atingido")
+        return Resposta(texto())
+
+    resumo = categorizar(Simulado(responder))
+    assert (len(chamadas), resumo.aprovadas, resumo.interrompida) == (3, 2, True)
+    assert atual(contas[2]).motivos == ["limite de uso atingido"]
+
+    resumo = categorizar(Simulado(responder))  # no dia seguinte, só o que faltou
+    assert (len(chamadas), resumo.aprovadas) == (6, 3)
+
+
 def test_falha_e_tentada_de_novo_sem_encher_o_historico(contas):
     categorizar(Simulado(fora_do_ar))
     categorizar(Simulado(fora_do_ar))
@@ -208,8 +225,8 @@ def test_comando_processa_10_por_padrao_e_mostra_o_uso(contas, settings, capsys)
 
 
 def test_comando_exige_dados_e_configuracao(contas, settings):
-    settings.CATEGORIZADOR = "modelo"
-    with pytest.raises(CommandError, match="ANTHROPIC_API_KEY"):
+    settings.CATEGORIZADOR = "gemini"
+    with pytest.raises(CommandError, match="GEMINI_API_KEY"):
         call_command("categorizar")
     settings.CATEGORIZADOR = "simulado"
     CategoriaContabil.objects.all().delete()
