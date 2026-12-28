@@ -1,0 +1,33 @@
+:root { --texto: #1d2733; --apoio: #56657a; --linha: #d8dee6; --fundo: #f5f7f9; --cor: #0b6157; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--texto); background: var(--fundo); }
+header { background: #fff; border-bottom: 1px solid var(--linha); }
+header nav { max-width: 1100px; margin: auto; padding: .75rem 1rem; display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; }
+header .marca { font-weight: 700; color: var(--texto); text-decoration: none; }
+header form { margin-left: auto; }
+main { max-width: 1100px; margin: auto; padding: 1.5rem 1rem 3rem; }
+a { color: var(--cor); }
+h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 1rem; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; }
+.tabela { overflow-x: auto; background: #fff; border: 1px solid var(--linha); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; padding: .55rem .75rem; border-bottom: 1px solid var(--linha); }
+tr:last-child > * { border-bottom: 0; }
+th { font-size: .875rem; color: var(--apoio); }
+.numero { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.filtros { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-bottom: 1rem; }
+.filtros [aria-current] { font-weight: 700; color: var(--texto); text-decoration: none; }
+.apoio { color: var(--apoio); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1.25rem; margin: 0; }
+dt { color: var(--apoio); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.formulario { max-width: 640px; }
+.formulario label { display: block; font-weight: 600; }
+.formulario input:not([type=hidden]), .formulario select { width: 100%; font: inherit; padding: .5rem; border: 1px solid #8794a5; border-radius: 4px; background: #fff; }
+.helptext { color: var(--apoio); font-size: .875rem; }
+button { font: inherit; padding: .5rem 1rem; border: 1px solid var(--cor); border-radius: 4px; background: var(--cor); color: #fff; cursor: pointer; }
+button.discreto { background: none; color: var(--cor); padding: .25rem .75rem; }
+:focus-visible { outline: 3px solid #e08a00; outline-offset: 2px; }
+.mensagem, .errorlist { list-style: none; margin: 0 0 1rem; padding: .6rem .9rem; border: 1px solid #8bb8ab; background: #e9f5f1; }
+.mensagem.error, .errorlist { border-color: #d9a097; background: #fdefec; color: #8a2413; }
+@media (max-width: 600px) { dl { grid-template-columns: 1fr; gap: 0; } dd { margin-bottom: .6rem; } }

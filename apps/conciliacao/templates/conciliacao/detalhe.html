@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block titulo %}Conciliação{% endblock %}
+{% block conteudo %}
+<h1>{{ decisao.get_situacao_display }}: {% firstof decisao.pagamento.seu_numero decisao.conta.seu_numero "sem número" %}</h1>
+<dl>
+  <dt>Regra</dt><dd>{{ decisao.regra }}</dd>
+  {% if decisao.motivos %}<dt>Motivos</dt><dd>{{ decisao.motivos|join:"; " }}</dd>{% endif %}
+  <dt>Decidido pelas regras em</dt><dd>{{ decisao.criada_em|date:"d/m/Y H:i" }}</dd>
+  {% if decisao.conta %}
+  <dt>Conta</dt><dd>{{ decisao.conta.seu_numero }}, {{ decisao.conta.fornecedor }}, {{ decisao.conta.descricao }}</dd>
+  <dt>Valor da conta</dt><dd>R$ {{ decisao.conta.valor|floatformat:"2g" }}, vence em {{ decisao.conta.vencimento|date:"d/m/Y" }}</dd>
+  {% endif %}
+  {% if decisao.pagamento %}
+  <dt>Valor pago</dt><dd>R$ {{ decisao.pagamento.valor_pago|floatformat:"2g" }}</dd>
+  <dt>Arquivo do banco</dt><dd>{{ decisao.pagamento.arquivo }}</dd>
+  {% endif %}
+  {% if decisao.diferenca %}<dt>Diferença</dt><dd>R$ {{ decisao.diferenca|floatformat:"2g" }}</dd>{% endif %}
+</dl>
+{% if pode_revisar %}
+<h2>Registrar conclusão</h2>
+<p>A conclusão não muda a situação dada pelas regras. As duas ficam registradas.</p>
+<form class="formulario" method="post">{% csrf_token %}
+  {{ formulario.as_p }}
+  <button>Registrar conclusão</button>
+</form>
+{% elif not decisao.atual %}<p>Esta decisão foi substituída por outra em {{ decisao.substituida_em|date:"d/m/Y H:i" }}.</p>{% endif %}
+{% if revisoes %}
+<h2>Conclusões</h2>
+<div class="tabela"><table>
+  <thead><tr><th>Quando</th><th>Quem</th><th>Conclusão</th><th>Observação</th></tr></thead>
+  <tbody>
+  {% for revisao in revisoes %}
+    <tr><td>{{ revisao.criada_em|date:"d/m/Y H:i" }}</td><td>{{ revisao.usuario }}</td><td>{{ revisao.get_conclusao_display }}</td><td>{{ revisao.observacao }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endblock %}

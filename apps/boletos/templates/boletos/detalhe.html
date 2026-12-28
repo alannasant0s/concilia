@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}{{ boleto.arquivo }}{% endblock %}
+{% block conteudo %}
+<h1>{{ boleto.arquivo }}</h1>
+<p><a href="{% url 'boleto_pdf' boleto.pk %}" target="_blank" rel="noopener">Abrir o PDF em outra aba</a></p>
+{% if em_revisao %}
+<p>Leitura por {{ boleto.get_metodo_display }}. Motivos da revisão: {{ boleto.motivos|join:"; " }}.</p>
+{% if boleto.conta %}
+<h2>Conta com esse número de documento</h2>
+<dl>
+  <dt>Fornecedor</dt><dd>{{ boleto.conta.fornecedor }}, CNPJ {{ boleto.conta.fornecedor.cnpj }}</dd>
+  <dt>Valor</dt><dd>R$ {{ boleto.conta.valor|floatformat:"2g" }}</dd>
+  <dt>Vencimento</dt><dd>{{ boleto.conta.vencimento|date:"d/m/Y" }}</dd>
+</dl>
+{% endif %}
+<h2>Corrigir a leitura</h2>
+<p>Copie o que está no PDF, não o que está na conta. O boleto só é aceito se passar por todas as conferências.</p>
+<form class="formulario" method="post">{% csrf_token %}
+  {{ formulario.as_p }}
+  <button>Conferir e salvar</button>
+</form>
+{% else %}
+<p>Situação: {{ boleto.get_situacao_display }}.</p>
+{% endif %}
+{% if correcao %}
+<h2>Correção</h2>
+<p>Feita por {{ correcao.usuario }} em {{ correcao.criada_em|date:"d/m/Y H:i" }}. Motivos da revisão: {{ correcao.motivos|join:"; " }}.{% if correcao.observacao %} Observação: {{ correcao.observacao }}.{% endif %}</p>
+{% endif %}
+{% endblock %}

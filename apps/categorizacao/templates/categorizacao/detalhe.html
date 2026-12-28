@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}{{ conta.seu_numero }}{% endblock %}
+{% block conteudo %}
+<h1>Categoria da conta {{ conta.seu_numero }}</h1>
+<dl>
+  <dt>Fornecedor</dt><dd>{{ conta.fornecedor }}</dd>
+  <dt>Descrição</dt><dd>{{ conta.descricao }}</dd>
+  <dt>Valor</dt><dd>R$ {{ conta.valor|floatformat:"2g" }}</dd>
+  <dt>Vencimento</dt><dd>{{ conta.vencimento|date:"d/m/Y" }}</dd>
+</dl>
+<h2>{% if atual.situacao == "aprovada" %}Mudar a categoria{% else %}Aprovar ou corrigir{% endif %}</h2>
+{% if atual.motivos %}<p>Precisa de revisão: {{ atual.motivos|join:"; " }}.</p>{% endif %}
+{% if not atual %}<p>O sistema ainda não sugeriu uma categoria.</p>{% endif %}
+<form class="formulario" method="post">{% csrf_token %}
+  {{ formulario.as_p }}
+  <button>Registrar decisão</button>
+</form>
+<h2>Histórico</h2>
+{% if historico %}
+<div class="tabela"><table>
+  <thead><tr><th>Quando</th><th>Quem ou o quê</th><th>Categoria</th><th>Situação</th><th>Confiança</th><th>Explicação</th></tr></thead>
+  <tbody>
+  {% for decisao in historico %}
+    <tr>
+      <td>{{ decisao.criada_em|date:"d/m/Y H:i" }}{% if decisao.atual %}<br><strong>atual</strong>{% endif %}</td>
+      <td>{{ decisao.get_origem_display }}<br><span class="apoio">{{ decisao.autor }}</span></td>
+      <td>{{ decisao.categoria|default_if_none:"Nenhuma" }}</td>
+      <td>{{ decisao.get_situacao_display }}</td>
+      <td>{% if decisao.confianca is not None %}{{ decisao.confianca|floatformat:2 }} <span class="apoio">(limite {{ decisao.limite|floatformat:2 }})</span>{% endif %}</td>
+      <td>{{ decisao.justificativa }}{{ decisao.observacao }}{% if decisao.motivos %}<br><span class="apoio">{{ decisao.motivos|join:"; " }}</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p>Nenhuma decisão ainda.</p>{% endif %}
+{% endblock %}

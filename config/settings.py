@@ -30,6 +30,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Toda tela exige login, menos as marcadas com login_not_required.
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -40,7 +42,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "config" / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -77,4 +79,18 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "config" / "static"]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+LOGIN_URL = "entrar"
+LOGIN_REDIRECT_URL = "inicio"
+LOGOUT_REDIRECT_URL = "entrar"
+
+# Pasta dos PDFs, para a pessoa ver o boleto enquanto corrige a leitura.
+PASTA_BOLETOS = BASE_DIR / "dados" / "boletos"
+
+# Categorização: palavras_chave, modelo ou simulado.
+CATEGORIZADOR = os.environ.get("CATEGORIZADOR", "palavras_chave")
+CATEGORIZACAO_MODELO = os.environ.get("CATEGORIZACAO_MODELO", "claude-haiku-5-5")
+CATEGORIZACAO_LIMITE = os.environ.get("CATEGORIZACAO_LIMITE", "0.80")
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")

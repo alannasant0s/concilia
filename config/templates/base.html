@@ -1,0 +1,28 @@
+{% load static %}<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Início{% endblock %} | Concilia</title>
+  <link rel="stylesheet" href="{% static 'concilia.css' %}">
+</head>
+<body>
+  <header>
+    <nav aria-label="Principal">
+      <a class="marca" href="{% url 'inicio' %}">Concilia</a>
+      {% if user.is_authenticated %}
+      <a href="{% url 'categorias' %}">Categorias</a>
+      <a href="{% url 'boletos' %}">Boletos</a>
+      <a href="{% url 'conciliacoes' %}">Conciliação</a>
+      <form method="post" action="{% url 'sair' %}">{% csrf_token %}
+        <span class="apoio">{{ user.get_username }}</span> <button class="discreto">Sair</button>
+      </form>
+      {% endif %}
+    </nav>
+  </header>
+  <main>
+    {% for mensagem in messages %}<p class="mensagem {{ mensagem.tags }}" role="status">{{ mensagem }}</p>{% endfor %}
+    {% block conteudo %}{% endblock %}
+  </main>
+</body>
+</html>

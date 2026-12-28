@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.conciliacao.models import Conciliacao
+from apps.conciliacao.models import Conciliacao, RevisaoConciliacao
 from config.admin import SomenteLeituraAdmin
 
 
@@ -22,3 +22,14 @@ class ConciliacaoAdmin(SomenteLeituraAdmin):
     @admin.display(description="motivos")
     def motivo(self, decisao):
         return "; ".join(decisao.motivos)
+
+
+@admin.register(RevisaoConciliacao)
+class RevisaoConciliacaoAdmin(SomenteLeituraAdmin):
+    list_display = ["conciliacao", "conclusao", "usuario", "criada_em", "observacao"]
+    list_filter = ["conclusao"]
+    list_select_related = [
+        "conciliacao__conta__fornecedor",
+        "conciliacao__pagamento",
+        "usuario",
+    ]

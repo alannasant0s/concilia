@@ -10,7 +10,7 @@ from apps.boletos.models import Boleto
 from apps.financeiro.models import ContaAPagar
 
 
-def _comparar_com_a_conta(campos: Campos) -> tuple[ContaAPagar | None, list[str]]:
+def comparar_com_a_conta(campos: Campos) -> tuple[ContaAPagar | None, list[str]]:
     if not campos.seu_numero:
         return None, []  # a leitura já registrou esse motivo
     conta = (
@@ -36,7 +36,7 @@ def _comparar_com_a_conta(campos: Campos) -> tuple[ContaAPagar | None, list[str]
     return conta, problemas
 
 
-def _codigo_barras(linha_digitavel: str) -> str:
+def codigo_da_linha(linha_digitavel: str) -> str:
     try:
         return linha_para_codigo(linha_digitavel)
     except CodigoInvalido:
@@ -53,7 +53,7 @@ def registrar_boleto(arquivo: str, conteudo: bytes) -> tuple[Boleto, bool]:
     leitura = ler_pdf(conteudo)
     campos = leitura.campos
     with transaction.atomic():
-        conta, divergencias = _comparar_com_a_conta(campos)
+        conta, divergencias = comparar_com_a_conta(campos)
         motivos = leitura.problemas + divergencias
         boleto = Boleto.objects.create(
             arquivo=arquivo,
@@ -63,7 +63,7 @@ def registrar_boleto(arquivo: str, conteudo: bytes) -> tuple[Boleto, bool]:
             situacao=Boleto.Situacao.REVISAO if motivos else Boleto.Situacao.LIDO,
             motivos=motivos,
             linha_digitavel=campos.linha_digitavel,
-            codigo_barras=_codigo_barras(campos.linha_digitavel),
+            codigo_barras=codigo_da_linha(campos.linha_digitavel),
             valor=campos.valor,
             vencimento=campos.vencimento,
             seu_numero=campos.seu_numero,

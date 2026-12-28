@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
@@ -75,3 +76,30 @@ class Conciliacao(models.Model):
 
     def __str__(self):
         return f"{self.get_situacao_display()}: {self.pagamento or self.conta}"
+
+
+class RevisaoConciliacao(models.Model):
+    """Conclusão de uma pessoa sobre uma decisão das regras. Não muda a situação."""
+
+    class Conclusao(models.TextChoices):
+        SEM_PROBLEMA = "sem_problema", "Conferido, sem problema"
+        PROBLEMA = "problema", "Problema confirmado"
+        AGUARDANDO = "aguardando", "Aguardando informação"
+
+    conciliacao = models.ForeignKey(
+        Conciliacao, verbose_name="decisão", on_delete=models.PROTECT, related_name="revisoes"
+    )
+    conclusao = models.CharField("conclusão", max_length=20, choices=Conclusao.choices)
+    observacao = models.CharField("observação", max_length=300)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name="usuário", on_delete=models.PROTECT
+    )
+    criada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "revisão da conciliação"
+        verbose_name_plural = "revisões da conciliação"
+        ordering = ["-criada_em", "-id"]
+
+    def __str__(self):
+        return f"{self.get_conclusao_display()} por {self.usuario}"

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}Boletos{% endblock %}
+{% block conteudo %}
+<h1>Boletos em revisão</h1>
+{% if boletos %}
+<div class="tabela"><table>
+  <thead><tr><th>Arquivo</th><th>Leitura</th><th>Motivos</th></tr></thead>
+  <tbody>
+  {% for boleto in boletos %}
+    <tr><td><a href="{% url 'boleto' boleto.pk %}">{{ boleto.arquivo }}</a></td><td>{{ boleto.get_metodo_display }}</td><td>{{ boleto.motivos|join:"; " }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p>Nenhum boleto em revisão.</p>{% endif %}
+{% if correcoes %}
+<h2>Últimas correções</h2>
+<div class="tabela"><table>
+  <thead><tr><th>Arquivo</th><th>Corrigido por</th><th>Quando</th><th>Observação</th></tr></thead>
+  <tbody>
+  {% for correcao in correcoes %}
+    <tr><td><a href="{% url 'boleto' correcao.boleto_id %}">{{ correcao.boleto }}</a></td><td>{{ correcao.usuario }}</td><td>{{ correcao.criada_em|date:"d/m/Y H:i" }}</td><td>{{ correcao.observacao }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endblock %}

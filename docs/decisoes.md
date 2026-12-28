@@ -41,3 +41,18 @@ Nos 500 boletos do projeto, 499 foram lidos e 1 foi para revisão, porque o OCR 
 - **Dúvida não concilia.** Boleto em revisão ou código inconclusivo do banco levam o pagamento para revisão.
 
 Nos dados do projeto, 509 dos 510 casos bateram com o gabarito. O outro ficou em revisão, porque seu boleto não foi lido com segurança. Nenhum foi conciliado por engano. Os dados são sintéticos e feitos para essas regras, então esse resultado mostra que elas foram bem implementadas, não como se sairiam em uma empresa real.
+
+## Categorização
+
+- **Três versões, uma interface.** Palavras-chave, modelo de linguagem e simulada devolvem o mesmo JSON e passam pela mesma validação. A troca é feita no `.env`.
+- **O sistema funciona sem a API.** Uma falha manda a conta para revisão e pode ser tentada de novo. Depois de três falhas seguidas, o comando para. Contas sem sugestão também aparecem na fila.
+- **Nada é cobrado duas vezes.** Uma conta já respondida por um modelo e uma versão do prompt não é enviada de novo. Os tokens de cada chamada ficam registrados.
+- **O texto da conta não é confiável.** Fornecedor e descrição vão como dados em JSON, e o formato da resposta só permite categorias que existem. Mesmo assim, a resposta é conferida ao chegar.
+- **Duas decisões ao mesmo tempo não se sobrepõem.** O formulário leva a decisão que a pessoa viu. Se ela mudou, a tela pede uma nova conferência.
+- **Limitação das palavras-chave.** Os textos fictícios usam os mesmos modelos de frase o ano todo, e as palavras foram escritas por quem conhecia esses modelos. O acerto delas nos dados de teste tende a ser maior do que seria em uma empresa real.
+
+## Revisão humana
+
+- **Corrigir não é forçar.** O boleto corrigido só é aceito se passar pelas mesmas conferências da leitura. O que o sistema tinha lido fica guardado.
+- **A conclusão não apaga a regra.** Na conciliação, a pessoa registra o que concluiu, e a situação dada pelas regras continua visível. Se a situação mudar, o caso volta para a fila.
+- **Login por padrão.** Um middleware exige login em todas as telas, então uma tela nova já nasce protegida.

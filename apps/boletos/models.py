@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 from apps.financeiro.models import ContaAPagar
@@ -52,3 +53,25 @@ class Boleto(models.Model):
 
     def __str__(self):
         return self.arquivo
+
+
+class CorrecaoBoleto(models.Model):
+    """Rastro da correção: o que o sistema leu, por que duvidou e o que a pessoa informou."""
+
+    boleto = models.OneToOneField(Boleto, on_delete=models.PROTECT, related_name="correcao")
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name="usuário", on_delete=models.PROTECT
+    )
+    criada_em = models.DateTimeField(auto_now_add=True)
+    motivos = models.JSONField("motivos da revisão")
+    antes = models.JSONField("campos lidos pelo sistema")
+    depois = models.JSONField("campos corrigidos")
+    observacao = models.CharField("observação", max_length=300, blank=True)
+
+    class Meta:
+        verbose_name = "correção de boleto"
+        verbose_name_plural = "correções de boletos"
+        ordering = ["-criada_em"]
+
+    def __str__(self):
+        return f"{self.boleto} por {self.usuario}"

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<h1>O que precisa de uma pessoa</h1>
+<div class="tabela"><table>
+  <thead><tr><th>Fila</th><th class="numero">Pendentes</th></tr></thead>
+  <tbody>
+    <tr><td><a href="{% url 'categorias' %}">Categorias para revisar</a></td><td class="numero">{{ pendencias.categorias }}</td></tr>
+    <tr><td><a href="{% url 'boletos' %}">Boletos que o sistema não leu com segurança</a></td><td class="numero">{{ pendencias.boletos }}</td></tr>
+    <tr><td><a href="{% url 'conciliacoes' %}">Conciliações sem conclusão</a></td><td class="numero">{{ pendencias.conciliacoes }}</td></tr>
+  </tbody>
+</table></div>
+{% endblock %}

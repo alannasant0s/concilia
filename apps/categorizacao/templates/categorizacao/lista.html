@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Categorias{% endblock %}
+{% block conteudo %}
+<h1>Categorias</h1>
+<nav class="filtros" aria-label="Filas">
+  {% for chave, nome in filas.items %}<a href="?fila={{ chave }}"{% if chave == fila %} aria-current="page"{% endif %}>{{ nome }}</a>{% endfor %}
+</nav>
+<p class="apoio">{{ pagina.paginator.count }} conta{{ pagina.paginator.count|pluralize }}</p>
+{% if linhas %}
+<div class="tabela"><table>
+  <thead><tr><th>Conta</th><th>Fornecedor e descrição</th><th class="numero">Valor (R$)</th><th>Categoria</th><th>Decidido por</th><th>Motivo</th></tr></thead>
+  <tbody>
+  {% for conta, decisao in linhas %}
+    <tr>
+      <td><a href="{% url 'categoria' conta.codigo %}">{{ conta.seu_numero }}</a></td>
+      <td>{{ conta.fornecedor }}<br><span class="apoio">{{ conta.descricao }}</span></td>
+      <td class="numero">{{ conta.valor|floatformat:"2g" }}</td>
+      <td>{{ decisao.categoria|default_if_none:"" }}{% if decisao.confianca is not None %}<br><span class="apoio">confiança {{ decisao.confianca|floatformat:2 }}</span>{% endif %}</td>
+      <td>{{ decisao.autor|default:"Ninguém ainda" }}</td>
+      <td>{% if decisao %}{{ decisao.motivos|join:"; " }}{% else %}sem sugestão{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "paginas.html" %}
+{% else %}<p>Nenhuma conta nesta fila.</p>{% endif %}
+{% endblock %}

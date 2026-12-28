@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.boletos.models import Boleto
+from apps.boletos.models import Boleto, CorrecaoBoleto
 from config.admin import SomenteLeituraAdmin
 
 
@@ -14,3 +14,9 @@ class BoletoAdmin(SomenteLeituraAdmin):
     @admin.display(description="motivos da revisão")
     def motivo(self, boleto):
         return "; ".join(boleto.motivos)
+
+
+@admin.register(CorrecaoBoleto)
+class CorrecaoBoletoAdmin(SomenteLeituraAdmin):
+    list_display = ["boleto", "usuario", "criada_em", "observacao"]
+    list_select_related = ["boleto", "usuario"]

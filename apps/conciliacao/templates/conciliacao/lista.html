@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Conciliação{% endblock %}
+{% block conteudo %}
+<h1>Conciliação</h1>
+<nav class="filtros" aria-label="Filas">
+  <a href="?"{% if not revisadas %} aria-current="page"{% endif %}>Sem conclusão</a>
+  <a href="?fila=revisadas"{% if revisadas %} aria-current="page"{% endif %}>Com conclusão</a>
+</nav>
+<nav class="filtros" aria-label="Situação">
+  <a href="{% querystring situacao=None pagina=None %}"{% if not situacao %} aria-current="true"{% endif %}>Todas</a>
+  {% for chave, nome in situacoes.items %}<a href="{% querystring situacao=chave pagina=None %}"{% if chave == situacao %} aria-current="true"{% endif %}>{{ nome }}</a>{% endfor %}
+</nav>
+<p class="apoio">{{ pagina.paginator.count }} caso{{ pagina.paginator.count|pluralize }}</p>
+{% if pagina.object_list %}
+<div class="tabela"><table>
+  <thead><tr><th>Seu número</th><th>Situação</th><th>Fornecedor</th><th class="numero">Valor da conta (R$)</th><th class="numero">Pago (R$)</th><th>Motivos</th></tr></thead>
+  <tbody>
+  {% for decisao in pagina %}
+    <tr>
+      <td><a href="{% url 'conciliacao' decisao.pk %}">{% firstof decisao.pagamento.seu_numero decisao.conta.seu_numero "sem número" %}</a></td>
+      <td>{{ decisao.get_situacao_display }}</td>
+      <td>{{ decisao.conta.fornecedor }}</td>
+      <td class="numero">{{ decisao.conta.valor|floatformat:"2g" }}</td>
+      <td class="numero">{{ decisao.pagamento.valor_pago|floatformat:"2g" }}</td>
+      <td>{{ decisao.motivos|join:"; " }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "paginas.html" %}
+{% else %}<p>Nenhum caso nesta fila.</p>{% endif %}
+{% endblock %}
