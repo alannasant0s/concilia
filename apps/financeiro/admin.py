@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from apps.financeiro.models import CategoriaContabil, ContaAPagar, Fornecedor, Importacao
+from config.admin import SomenteLeituraAdmin
 
 admin.site.site_header = "Concilia (dados fictícios)"
 admin.site.site_title = "Concilia"
@@ -29,9 +30,13 @@ class ContaAPagarAdmin(admin.ModelAdmin):
     autocomplete_fields = ["fornecedor"]
     date_hierarchy = "vencimento"
 
+    def has_delete_permission(self, request, obj=None):
+        # Apagar quebraria o rastro, e reimportar o mesmo arquivo não traria a conta de volta.
+        return False
+
 
 @admin.register(Importacao)
-class ImportacaoAdmin(admin.ModelAdmin):
+class ImportacaoAdmin(SomenteLeituraAdmin):
     """Rastro das importações: só para consulta."""
 
     list_display = [
@@ -45,12 +50,3 @@ class ImportacaoAdmin(admin.ModelAdmin):
     list_filter = ["tipo"]
     list_select_related = ["usuario"]
     search_fields = ["nome_arquivo", "hash_sha256"]
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False

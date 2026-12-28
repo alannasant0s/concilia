@@ -7,6 +7,8 @@ from apps.boletos.codigos import codigo_para_linha, formatar_linha
 from gerador.dados import Problema, gerar
 from gerador.pdfs import AVISO, gravar_boletos
 
+pytestmark = pytest.mark.xdist_group("pdfs")
+
 
 def texto_do_pdf(caminho):
     pdf = pypdfium2.PdfDocument(caminho)

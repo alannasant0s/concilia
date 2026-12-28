@@ -20,3 +20,15 @@ Os dados fictícios partem sempre da mesma semente. Assim, uma mudança no resul
 Há duas barreiras. O hash do arquivo reconhece um arquivo já importado. As restrições de unicidade no PostgreSQL impedem a repetição mesmo que o código Python falhe.
 
 O arquivo entra inteiro ou não entra. Se uma conta já importada volta com dados diferentes, o arquivo é recusado e a diferença aparece na mensagem, sem sobrescrever o que estava no banco.
+
+## Leitura dos boletos: o OCR não é confiável sozinho
+
+O sistema lê o texto do PDF e só usa o Tesseract quando a página é uma imagem. Nenhum dígito é adivinhado. Uma leitura só é aceita se passar por três conferências:
+
+1. os dígitos verificadores da linha digitável;
+2. o valor e o vencimento impressos, comparados com os da linha digitável;
+3. o valor, o vencimento e o CNPJ, comparados com os da conta encontrada pelo "seu número".
+
+Em um teste com 40 boletos estragados de propósito, 4 passaram pelas duas primeiras com um campo errado (o CNPJ ou o "seu número"). A terceira pegou os quatro. O teste também mostrou que o CNPJ do pagador podia ser confundido com o do beneficiário, o que foi corrigido.
+
+Nos 500 boletos do projeto, 499 foram lidos e 1 foi para revisão, porque o OCR trocou um dígito do CNPJ. Nenhum foi aceito com erro.
