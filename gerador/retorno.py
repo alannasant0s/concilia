@@ -4,7 +4,7 @@ import unicodedata
 from collections.abc import Sequence
 from datetime import date, timedelta
 from decimal import Decimal
-from itertools import groupby
+from itertools import count, groupby
 from pathlib import Path
 from random import Random
 
@@ -40,7 +40,17 @@ def _ocorrencia(dados: Dados, pagamento: Pagamento) -> str:
     return Random(f"{dados.semente}-{pagamento.seu_numero}").choice(CODIGOS_REJEICAO)
 
 
-def montar_retorno(dados: Dados, pagamentos: Sequence[Pagamento], sequencia: int) -> str:
+def _autenticacao(dados: Dados, pagamento: Pagamento) -> str:
+    numero = Random(f"autenticacao-{dados.semente}-{pagamento.seu_numero}").getrandbits(32)
+    return f"FICTICIO{numero:08X}"
+
+
+def montar_retorno(
+    dados: Dados,
+    pagamentos: Sequence[Pagamento],
+    sequencia: int,
+    com_autenticacao: bool = False,
+) -> str:
     pagador = dados.pagador
     empresa = {
         "inscricao": pagador.cnpj,
@@ -77,13 +87,14 @@ def montar_retorno(dados: Dados, pagamentos: Sequence[Pagamento], sequencia: int
             | {"forma_lancamento": BOLETO_DO_PROPRIO_BANCO, "ocorrencias": CONFIRMADO},
         ),
     ]
-    for indice, pagamento in enumerate(pagamentos):
+    numero_no_lote = count(1)
+    for pagamento in pagamentos:
         linhas.append(
             montar_linha(
                 "segmento_j",
                 lote
                 | {
-                    "sequencia": str(indice * 2 + 1),
+                    "sequencia": str(next(numero_no_lote)),
                     "codigo_barras": pagamento.codigo_barras,
                     "nome_beneficiario": _texto(pagamento.beneficiario.nome, 30),
                     "vencimento": _data(pagamento.vencimento),
@@ -103,7 +114,7 @@ def montar_retorno(dados: Dados, pagamentos: Sequence[Pagamento], sequencia: int
                 "segmento_j52",
                 lote
                 | {
-                    "sequencia": str(indice * 2 + 2),
+                    "sequencia": str(next(numero_no_lote)),
                     "pagador_inscricao": pagador.cnpj,
                     "pagador_nome": _texto(pagador.nome, 40),
                     "beneficiario_inscricao": pagamento.beneficiario.cnpj,
@@ -111,6 +122,18 @@ def montar_retorno(dados: Dados, pagamentos: Sequence[Pagamento], sequencia: int
                 },
             )
         )
+        if com_autenticacao and not pagamento.rejeitado:
+            linhas.append(
+                montar_linha(
+                    "segmento_z",
+                    lote
+                    | {
+                        "sequencia": str(next(numero_no_lote)),
+                        "autenticacao_bancaria": _autenticacao(dados, pagamento),
+                        "ocorrencias": CONFIRMADO,
+                    },
+                )
+            )
     # O manual soma o valor de todos os segmentos J, inclusive os rejeitados.
     total = sum((p.valor_pago for p in pagamentos), Decimal("0.00"))
     linhas.append(
@@ -143,6 +166,8 @@ def gravar_retornos(dados: Dados, destino: Path) -> int:
     por_mes = groupby(dados.pagamentos, key=lambda p: f"{p.data_pagamento:%Y_%m}")
     sequencia = 0
     for sequencia, (mes, pagamentos) in enumerate(por_mes, start=1):
-        texto = montar_retorno(dados, list(pagamentos), sequencia)
+        # Um arquivo sim, outro não, para o leitor ser testado nos dois formatos.
+        com_autenticacao = sequencia % 2 == 0
+        texto = montar_retorno(dados, list(pagamentos), sequencia, com_autenticacao)
         (destino / f"retorno_{mes}.ret").write_bytes(texto.encode("ascii"))
     return sequencia

@@ -1,6 +1,6 @@
 """Posições dos registros do CNAB 240 para pagamento de boletos.
 
-Fonte: manual "Particularidades BB - CNAB240", novembro/2019, páginas 4, 7, 13, 14, 28 e 29,
+Fonte: manual "Particularidades BB - CNAB240", novembro/2019, páginas 4, 7, 13, 14, 27, 28 e 29,
 conferido com o padrão FEBRABAN 10.11. As posições começam em 1 e incluem o fim, como no manual.
 Este módulo não depende do Django.
 """
@@ -144,6 +144,16 @@ REGISTROS: dict[str, tuple[Campo, ...]] = {
         Campo("sacador_inscricao", 133, 147, "num"),
         Campo("sacador_nome", 148, 187, "alfa"),
         Campo("cnab_2", 188, 240, "alfa"),
+    ),
+    # Opcional: só vem quando o convênio tem retorno com autenticação.
+    "segmento_z": (
+        *_controle("3"),
+        Campo("sequencia", 9, 13, "num"),
+        Campo("segmento", 14, 14, "alfa", "Z"),
+        Campo("autenticacao_legislacao", 15, 78, "alfa"),
+        Campo("autenticacao_bancaria", 79, 103, "alfa"),
+        Campo("cnab_1", 104, 230, "alfa"),
+        Campo("ocorrencias", 231, 240, "alfa"),
     ),
     "final_lote": (
         *_controle("5"),

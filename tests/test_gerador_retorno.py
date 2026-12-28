@@ -165,3 +165,32 @@ def test_arquivos_trazem_todos_os_pagamentos(tmp_path):
         assert Decimal(pos(linha, 153, 167)) / 100 == p.valor_pago
         assert (pos(linha, 231, 232) == "00") != p.rejeitado
     assert Counter(p.rejeitado for p in dados.pagamentos)[True] == 12
+
+
+def test_segmento_z_vem_depois_de_cada_pagamento_confirmado():
+    dados = Dados(1, PAGADOR, (BENEFICIARIO,), (), ())
+    rejeitado = pagamento(id=2, seu_numero="CP202600002", rejeitado=True)
+    texto = montar_retorno(dados, [pagamento(), rejeitado], sequencia=2, com_autenticacao=True)
+    linhas = texto.removesuffix("\r\n").split("\r\n")
+
+    assert {len(linha) for linha in linhas} == {240}
+    detalhes = [linha for linha in linhas if pos(linha, 8, 8) == "3"]
+    assert "".join(pos(linha, 14, 14) for linha in detalhes) == "JJZJJ"
+    assert [pos(linha, 9, 13) for linha in detalhes] == [f"{n:05d}" for n in range(1, 6)]
+    assert pos(linhas[-2], 18, 23) == "000007"
+    assert pos(linhas[-1], 24, 29) == "000009"
+
+    z = detalhes[2]
+    assert pos(z, 15, 78).strip() == ""
+    assert pos(z, 79, 103).startswith("FICTICIO")
+    assert pos(z, 104, 230).strip() == ""
+    assert pos(z, 231, 240) == "00".ljust(10)
+
+
+def test_so_parte_dos_retornos_traz_o_segmento_z(tmp_path):
+    gravar_retornos(gerar(2026), tmp_path)
+    com_z = [
+        any(pos(linha, 8, 8) + pos(linha, 14, 14) == "3Z" for linha in texto.split("\n"))
+        for texto in (a.read_text("ascii") for a in sorted(tmp_path.iterdir()))
+    ]
+    assert com_z == [n % 2 == 0 for n in range(1, 14)]
