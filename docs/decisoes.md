@@ -14,3 +14,9 @@ Em um arquivo de posição fixa, um caractere a menos desloca todos os campos se
 ## Semente fixa
 
 Os dados fictícios partem sempre da mesma semente. Assim, uma mudança no resultado da avaliação vem do código, não dos dados, e qualquer pessoa pode recriar os arquivos e conferir os números.
+
+## Importação sem duplicar
+
+Há duas barreiras. O hash do arquivo reconhece um arquivo já importado. As restrições de unicidade no PostgreSQL impedem a repetição mesmo que o código Python falhe.
+
+O arquivo entra inteiro ou não entra. Se uma conta já importada volta com dados diferentes, o arquivo é recusado e a diferença aparece na mensagem, sem sobrescrever o que estava no banco.
