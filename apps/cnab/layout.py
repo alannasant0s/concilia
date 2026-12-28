@@ -183,3 +183,10 @@ def montar_linha(registro: str, valores: dict[str, str]) -> str:
     if desconhecidos:
         raise LayoutInvalido(f"{registro}: campos desconhecidos {sorted(desconhecidos)}")
     return "".join(campo.formatar(valores.get(campo.nome, campo.padrao)) for campo in campos)
+
+
+def ler_linha(registro: str, linha: str) -> dict[str, str]:
+    """Separa a linha em campos, sem converter nem validar o conteúdo."""
+    return {
+        campo.nome: linha[campo.inicio - 1 : campo.fim].strip() for campo in REGISTROS[registro]
+    }

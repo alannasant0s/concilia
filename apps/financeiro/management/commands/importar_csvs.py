@@ -1,10 +1,10 @@
 from pathlib import Path
 
-from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.financeiro.importacao import ErroImportacao, importar_arquivo
 from apps.financeiro.models import Importacao
+from config.comandos import adicionar_opcao_usuario, buscar_usuario
 
 # A ordem importa: a conta precisa que o fornecedor já exista.
 ORDEM = (Importacao.Tipo.PLANO_DE_CONTAS, Importacao.Tipo.FORNECEDORES, Importacao.Tipo.CONTAS)
@@ -15,14 +15,14 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("pasta", type=Path)
-        parser.add_argument("--usuario", help="nome do usuário responsável pela importação")
+        adicionar_opcao_usuario(parser)
 
     def handle(self, *args, pasta, usuario=None, **opcoes):
         caminhos = {tipo: Path(pasta) / f"{tipo}.csv" for tipo in ORDEM}
         for caminho in caminhos.values():
             if not caminho.is_file():
                 raise CommandError(f"Arquivo não encontrado: {caminho}")
-        responsavel = self._buscar_usuario(usuario)
+        responsavel = buscar_usuario(usuario)
 
         for tipo, caminho in caminhos.items():
             try:
@@ -37,12 +37,3 @@ class Command(BaseCommand):
                     f"{caminho.name}: {registro.linhas_lidas} linhas lidas, "
                     f"{registro.linhas_novas} novas"
                 )
-
-    def _buscar_usuario(self, nome):
-        if not nome:
-            return None
-        Usuario = get_user_model()
-        try:
-            return Usuario.objects.get_by_natural_key(nome)
-        except Usuario.DoesNotExist:
-            raise CommandError(f"Usuário não encontrado: {nome}") from None

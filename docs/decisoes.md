@@ -32,3 +32,12 @@ O sistema lê o texto do PDF e só usa o Tesseract quando a página é uma image
 Em um teste com 40 boletos estragados de propósito, 4 passaram pelas duas primeiras com um campo errado (o CNPJ ou o "seu número"). A terceira pegou os quatro. O teste também mostrou que o CNPJ do pagador podia ser confundido com o do beneficiário, o que foi corrigido.
 
 Nos 500 boletos do projeto, 499 foram lidos e 1 foi para revisão, porque o OCR trocou um dígito do CNPJ. Nenhum foi aceito com erro.
+
+## Conciliação
+
+- **Rigor no lote, aviso no arquivo.** Quantidade ou soma errada no lote recusa o arquivo inteiro. Se só o total geral divergir, o arquivo entra com um aviso, porque os valores já foram conferidos no lote.
+- **A ordem de chegada não importa.** As regras olham todos os pagamentos de uma vez. Um segundo pagamento torna suspeito também o primeiro.
+- **O histórico é preservado.** Quando a situação muda, uma nova decisão é gravada e a anterior continua no banco.
+- **Dúvida não concilia.** Boleto em revisão ou código inconclusivo do banco levam o pagamento para revisão.
+
+Nos dados do projeto, 509 dos 510 casos bateram com o gabarito. O outro ficou em revisão, porque seu boleto não foi lido com segurança. Nenhum foi conciliado por engano. Os dados são sintéticos e feitos para essas regras, então esse resultado mostra que elas foram bem implementadas, não como se sairiam em uma empresa real.
