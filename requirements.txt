@@ -1,5 +1,13 @@
 Django==5.2.20
 psycopg[binary]==3.3.11
+
+# Gerador de dados fictícios
+Faker==40.83.0
+reportlab==5.2.0
+pillow==13.0.0
+pypdfium2==5.16.1
+
+# Testes e estilo
 pytest==9.2.0
 pytest-django==4.14.0
 ruff==0.17.8
