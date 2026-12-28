@@ -1,0 +1,16 @@
+# Segredos
+.env
+
+# Dados gerados e manuais dos bancos
+/dados/
+/docs/referencias/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Editor
+.vscode/

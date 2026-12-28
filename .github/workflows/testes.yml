@@ -1,0 +1,25 @@
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Preparar o .env de teste
+        run: cp .env.example .env
+      - name: Construir a imagem
+        run: docker compose build
+      - name: Conferir o código com o Ruff
+        run: |
+          docker compose run --rm --no-deps web ruff check .
+          docker compose run --rm --no-deps web ruff format --check .
+      - name: Rodar os testes
+        run: docker compose run --rm web pytest
