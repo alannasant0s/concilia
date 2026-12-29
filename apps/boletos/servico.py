@@ -2,10 +2,10 @@
 
 from hashlib import sha256
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from apps.boletos.codigos import CodigoInvalido, linha_para_codigo
-from apps.boletos.leitura import Campos, ler_pdf
+from apps.boletos.leitura import Campos, Leitura, ler_pdf
 from apps.boletos.models import Boleto
 from apps.financeiro.models import ContaAPagar
 
@@ -51,11 +51,23 @@ def registrar_boleto(arquivo: str, conteudo: bytes) -> tuple[Boleto, bool]:
         return existente, False
 
     leitura = ler_pdf(conteudo)
+    try:
+        return _gravar(arquivo, resumo, leitura), True
+    except IntegrityError:
+        # Outra execução gravou enquanto esta lia: o mesmo PDF ou outro boleto da mesma conta.
+        existente = Boleto.objects.filter(hash_sha256=resumo).first()
+        if existente:
+            return existente, False
+        # A nova comparação encontra o boleto da outra execução e manda este para revisão.
+        return _gravar(arquivo, resumo, leitura), True
+
+
+def _gravar(arquivo: str, resumo: str, leitura: Leitura) -> Boleto:
     campos = leitura.campos
     with transaction.atomic():
         conta, divergencias = comparar_com_a_conta(campos)
         motivos = leitura.problemas + divergencias
-        boleto = Boleto.objects.create(
+        return Boleto.objects.create(
             arquivo=arquivo,
             hash_sha256=resumo,
             metodo=leitura.metodo,
@@ -71,4 +83,3 @@ def registrar_boleto(arquivo: str, conteudo: bytes) -> tuple[Boleto, bool]:
             beneficiario_cnpj=campos.beneficiario_cnpj,
             conta=conta,
         )
-    return boleto, True

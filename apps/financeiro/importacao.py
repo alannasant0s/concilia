@@ -9,7 +9,7 @@ from decimal import Decimal
 from hashlib import sha256
 
 from django.core.exceptions import ValidationError
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 
 from apps.financeiro.models import CategoriaContabil, ContaAPagar, Fornecedor, Importacao
 
@@ -185,7 +185,6 @@ class _Leitor:
 
 
 def importar_arquivo(tipo: str, nome_arquivo: str, conteudo: bytes, usuario=None) -> Resultado:
-    formato = FORMATOS[tipo]
     resumo = sha256(conteudo).hexdigest()
     anterior = Importacao.objects.filter(tipo=tipo, hash_sha256=resumo).first()
     if anterior:
@@ -195,13 +194,25 @@ def importar_arquivo(tipo: str, nome_arquivo: str, conteudo: bytes, usuario=None
     except UnicodeDecodeError:
         raise ErroImportacao(nome_arquivo, ["o arquivo não está em UTF-8"]) from None
 
+    try:
+        return Resultado(_gravar(tipo, nome_arquivo, texto, resumo, usuario))
+    except IntegrityError:
+        # Outra importação do mesmo arquivo terminou enquanto esta lia.
+        anterior = Importacao.objects.filter(tipo=tipo, hash_sha256=resumo).first()
+        if anterior is None:
+            raise
+        return Resultado(anterior, ja_importado=True)
+
+
+def _gravar(tipo: str, nome_arquivo: str, texto: str, resumo: str, usuario) -> Importacao:
+    formato = FORMATOS[tipo]
     with transaction.atomic():
         leitor = _Leitor(formato)
         lidas, novos = leitor.ler(texto)
         if leitor.erros:
             raise ErroImportacao(nome_arquivo, leitor.erros)
         formato.modelo.objects.bulk_create(novos)
-        importacao = Importacao.objects.create(
+        return Importacao.objects.create(
             tipo=tipo,
             nome_arquivo=nome_arquivo,
             hash_sha256=resumo,
@@ -209,4 +220,3 @@ def importar_arquivo(tipo: str, nome_arquivo: str, conteudo: bytes, usuario=None
             linhas_lidas=lidas,
             linhas_novas=len(novos),
         )
-    return Resultado(importacao)

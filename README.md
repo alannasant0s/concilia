@@ -97,11 +97,15 @@ docker compose exec web python -m avaliacao --saida dados/avaliacao.md
 
 Com a configuração padrão, o relatório traz só as palavras-chave. O publicado em [docs/avaliacao.md](docs/avaliacao.md) inclui o Gemini.
 
-Testes:
+### Testes
+
+Depois de criar o `.env`, um comando constrói a imagem, sobe o banco e roda tudo:
 
 ```bash
-docker compose exec web pytest
+docker compose run --rm --build web pytest
 ```
+
+Com a imagem pronta, os testes não usam a internet nem chaves de API.
 
 ### Categorização com Gemini
 
@@ -145,7 +149,11 @@ Na categorização, cada decisão registra origem, modelo, versão, confiança, 
 
 Palavras-chave, Gemini e Claude implementam a mesma interface e são escolhidos por configuração. A resposta é validada contra o plano de contas. Categoria inexistente, JSON inválido ou confiança abaixo do limite levam a conta para revisão. Se a API falha, a conta vai para revisão ou mantém a última sugestão válida. Os testes não acessam a rede.
 
-As demais decisões estão em [docs/decisoes.md](docs/decisoes.md).
+### Execuções simultâneas
+
+Duas conciliações ao mesmo tempo podiam gravar um resultado antigo por cima do novo. Uma trava do PostgreSQL, obtida antes da leitura, faz uma esperar a outra. Os testes reproduzem o caso com conexões separadas.
+
+As demais decisões e as falhas encontradas estão em [docs/decisoes.md](docs/decisoes.md).
 
 ## Limitações
 

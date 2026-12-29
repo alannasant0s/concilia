@@ -1,7 +1,7 @@
 from collections import Counter
 from dataclasses import dataclass
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.boletos.models import Boleto
@@ -9,6 +9,8 @@ from apps.cnab.models import PagamentoRetorno
 from apps.conciliacao.models import Conciliacao
 from apps.conciliacao.regras import Conciliador
 from apps.financeiro.models import ContaAPagar
+
+TRAVA = 240  # número desta trava no PostgreSQL; nenhuma outra parte do sistema o usa
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,11 @@ def _conteudo(decisao) -> tuple:
 @transaction.atomic
 def conciliar() -> Resumo:
     """Aplica as regras a tudo e grava só o que mudou. Decisões antigas ficam no histórico."""
+    # Uma execução por vez, desde a leitura. Sem isso, a que leu primeiro e terminou por último
+    # gravaria um resultado velho por cima do novo. O PostgreSQL solta a trava no fim da transação.
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [TRAVA])
+
     lidos = Boleto.objects.filter(situacao=Boleto.Situacao.LIDO)
     decisoes = Conciliador(
         contas=ContaAPagar.objects.all(),
@@ -46,7 +53,7 @@ def conciliar() -> Resumo:
         pagamentos=PagamentoRetorno.objects.all(),
     ).decidir()
 
-    # A trava impede que duas execuções ao mesmo tempo gravem decisões repetidas.
+    # Quem estiver registrando uma conclusão na tela termina antes de a decisão ser trocada.
     atuais = {
         _chave(atual): atual
         for atual in Conciliacao.objects.select_for_update(of=("self",))

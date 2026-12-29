@@ -42,6 +42,16 @@ Nos 500 boletos do projeto, 499 foram lidos e 1 foi para revisão, porque o OCR 
 
 Nos dados do projeto, 509 dos 510 casos bateram com o gabarito. O outro ficou em revisão, porque seu boleto não foi lido com segurança. Nenhum foi conciliado por engano. Os dados são sintéticos e feitos para essas regras, então esse resultado mostra que elas foram bem implementadas, não como se sairiam em uma empresa real.
 
+## Falhas e casos de borda
+
+**Duas conciliações ao mesmo tempo gravavam um resultado velho.** A execução A lia os pagamentos e demorava. Chegava um segundo pagamento da mesma conta, e a execução B marcava os dois como suspeita de duplicidade. A terminava depois e gravava "conciliado" por cima. A trava existente só agia depois da leitura. Agora uma trava do PostgreSQL (`pg_advisory_xact_lock`) vem antes dela, e uma execução espera a outra.
+
+**Duas importações do mesmo arquivo ao mesmo tempo.** As restrições de unicidade já impediam a duplicação, mas a segunda execução terminava com erro. Agora ela responde que o arquivo já foi importado. Se forem dois boletos diferentes da mesma conta, o segundo vai para revisão.
+
+**Pagamento com multa ou juros.** O banco paga um valor maior que o da conta. O sistema não desconta o acréscimo por conta própria: o caso vira divergência de valor, com a diferença registrada, e uma pessoa decide se a cobrança é devida. Se o pagamento atrasou mas o valor é igual, a conta concilia.
+
+As corridas são reproduzidas em `tests/test_concorrencia.py`, com conexões separadas no PostgreSQL. O acréscimo e o desconto estão em `tests/test_conciliacao.py`.
+
 ## Categorização
 
 - **Três versões, uma interface.** Palavras-chave, modelo de linguagem e simulada devolvem o mesmo JSON e passam pela mesma validação. A troca é feita no `.env`.
