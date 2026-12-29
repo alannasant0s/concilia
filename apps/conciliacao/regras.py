@@ -1,4 +1,4 @@
-"""Regras da conciliação, na ordem da seção 9 do PROJETO.md.
+"""Regras da conciliação, na ordem em que são aplicadas.
 
 As regras olham todos os pagamentos de uma vez. Por isso, a ordem em que os arquivos chegam não
 muda o resultado. Nenhuma IA participa destas decisões.

@@ -1,6 +1,6 @@
 # Decisões técnicas
 
-Anotações para o README da Etapa 7.
+Motivos das principais escolhas do projeto e o que foi medido em cada uma.
 
 ## Posições do CNAB conferidas em duas fontes
 

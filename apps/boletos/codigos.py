@@ -1,6 +1,6 @@
 """Código de barras (44 posições) e linha digitável (47 dígitos) do boleto.
 
-As regras estão na seção 7 do PROJETO.md. Este módulo não depende do Django.
+Este módulo não depende do Django.
 """
 
 from dataclasses import dataclass
