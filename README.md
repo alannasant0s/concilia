@@ -1,0 +1,122 @@
+# Concilia
+
+Confere se os boletos pagos pelo banco correspondem às contas a pagar e separa para revisão o que não bate. Lê boletos em PDF e o retorno bancário CNAB 240, concilia por regras e usa IA só para sugerir a categoria contábil.
+
+Python 3.12, Django 5.2, PostgreSQL 17, Docker, Tesseract, Gemini/Claude, pytest e GitHub Actions.
+
+## Contexto
+
+Trabalho com conciliação de pagamentos no dia a dia, e este projeto replica uma operação que eu criei. O código foi escrito do zero para o portfólio e todos os dados são fictícios. Não há código, documento ou dado da operação original neste repositório.
+
+Pagamento rejeitado, valor divergente, boleto duplicado, pagamento sem conta e conta sem pagamento vão para revisão com o motivo registrado.
+
+Status: leitura, conciliação, categorização e telas de revisão prontas. Relatório de avaliação e painel em desenvolvimento.
+
+## Resultados
+
+A base tem 500 contas, 75 delas com um problema inserido de propósito, e mais 10 pagamentos sem conta correspondente, num total de 510 casos. A comparação é feita com um gabarito que a aplicação não acessa.
+
+| Medida | Resultado |
+|---|---|
+| Boletos com texto no PDF, lidos | 484 de 484 |
+| Boletos escaneados, lidos por OCR | 15 de 16 |
+| Boletos aceitos com dado errado | 0 |
+| Situações iguais ao gabarito | 509 de 510 |
+| Pagamentos conciliados indevidamente | 0 |
+
+O boleto não lido e a situação diferente são o mesmo caso: o OCR trocou um dígito do CNPJ, a validação barrou e ele foi para revisão.
+
+A base é sintética e foi gerada para exercitar essas regras. O resultado mostra que as regras foram bem implementadas, não como se sairiam com dados reais. A avaliação da categorização será publicada junto com o relatório.
+
+## Arquitetura
+
+![Arquitetura do Concilia: boletos, retorno do banco e contas a pagar são validados, a conciliação é feita por regras, a IA só sugere a categoria e as dúvidas vão para revisão humana](docs/arquitetura.svg)
+
+## Decisões técnicas
+
+### Conciliação por regras, IA só na categoria
+
+A conciliação compara identificadores e valores. Precisa dar sempre o mesmo resultado e ser explicável em uma auditoria, por isso é feita por regras. O modelo de linguagem só sugere a categoria contábil, que depende de interpretar descrições livres como "Translado e pernoite, evento de jan/2026".
+
+### Validação do OCR em três níveis
+
+Os dígitos verificadores da linha digitável não cobrem o CNPJ nem o número do documento. A leitura só é aceita depois de conferir os dígitos, comparar valor e vencimento impressos com a linha digitável e comparar valor, vencimento e CNPJ com a conta. Em um teste com 40 boletos degradados, 4 passaram pelos dois primeiros níveis com um campo errado e foram barrados no terceiro.
+
+### Importação idempotente
+
+Reimportar o mesmo arquivo não duplica registros: o hash identifica o que já entrou, e restrições de unicidade no PostgreSQL garantem isso mesmo se a aplicação falhar. Se o mesmo pagamento vier em outro arquivo, a conciliação aponta suspeita de duplicidade. Cada arquivo entra inteiro ou é recusado. No retorno CNAB, quantidade ou soma incorreta no lote recusa o arquivo e informa a linha.
+
+### Resultado independente da ordem dos arquivos
+
+As regras avaliam todos os pagamentos em conjunto. Se um segundo pagamento da mesma conta chega depois, o primeiro também passa a ser suspeito, e a decisão anterior fica no histórico.
+
+### Histórico de decisões
+
+Na categorização, cada decisão registra origem, modelo, versão, confiança, data e, quando há revisão, quem decidiu. Na conciliação, registra a regra aplicada, os motivos, a diferença de valor e a data. A conclusão de quem revisou fica à parte e não altera o resultado da regra. Decisões substituídas continuam no banco, e o sistema não sobrescreve uma categoria definida por uma pessoa.
+
+### Modelo de linguagem substituível
+
+Palavras-chave, Gemini e Claude implementam a mesma interface e são escolhidos por configuração. A resposta é validada contra o plano de contas. Categoria inexistente, JSON inválido ou confiança abaixo do limite levam a conta para revisão. Se a API falha, a conta vai para revisão ou mantém a última sugestão válida. Os testes não acessam a rede.
+
+As demais decisões estão em [docs/decisoes.md](docs/decisoes.md).
+
+## Como rodar
+
+Requisitos: Git e Docker.
+
+```bash
+git clone https://github.com/alannasant0s/concilia.git
+cd concilia
+cp .env.example .env
+```
+
+Defina uma `DJANGO_SECRET_KEY` longa e aleatória no `.env` e suba a aplicação:
+
+```bash
+docker compose up --build -d
+```
+
+Gere a base fictícia e execute o fluxo. A leitura dos 500 boletos leva cerca de 3 minutos.
+
+```bash
+docker compose exec web python -m gerador
+docker compose exec web python manage.py importar_csvs dados
+docker compose exec web python manage.py ler_boletos dados/boletos
+docker compose exec web python manage.py importar_retornos dados/retorno
+docker compose exec web python manage.py conciliar
+docker compose exec web python manage.py categorizar --todas
+docker compose exec web python manage.py createsuperuser
+```
+
+A aplicação fica em http://localhost:8000.
+
+Testes:
+
+```bash
+docker compose exec web pytest
+```
+
+### Categorização com Gemini
+
+A configuração padrão usa palavras-chave e não depende de API. Para usar o Gemini, crie uma chave no [Google AI Studio](https://aistudio.google.com/apikey) e altere o `.env`:
+
+```text
+CATEGORIZADOR=gemini
+GEMINI_API_KEY=sua_chave
+```
+
+```bash
+docker compose up -d --force-recreate web
+docker compose exec web python manage.py categorizar --quantidade 10
+```
+
+Se a cota acabar, o comando é interrompido e a próxima execução processa só as contas pendentes.
+
+## Limitações
+
+- O Docker Compose é para uso local: roda o servidor de desenvolvimento do Django, com debug ativo.
+- O leitor segue o layout do Banco do Brasil, complementado pelo padrão FEBRABAN. Outros bancos exigem revisão das posições e dos códigos de ocorrência.
+- Só trata pagamento de boleto. Contas de consumo, com linha digitável de 48 dígitos, estão fora do escopo.
+- Não se conecta a bancos, não gera remessa e não executa pagamentos.
+- Os CNPJs fictícios têm dígito verificador inválido de propósito, para não coincidirem com os de empresas reais. O sistema valida só o formato.
+- No plano gratuito do Gemini, o Google pode usar os dados enviados para melhorar seus produtos. Com dados reais, seria necessário um plano pago ou um modelo local.
