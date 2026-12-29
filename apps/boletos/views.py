@@ -6,7 +6,6 @@ from pathlib import Path
 from django import forms
 from django.conf import settings
 from django.contrib import messages
-from django.db import transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_safe
@@ -14,7 +13,6 @@ from django.views.decorators.http import require_http_methods, require_safe
 from apps.boletos.correcao import CorrecaoRecusada, corrigir_boleto
 from apps.boletos.leitura import Campos
 from apps.boletos.models import Boleto, CorrecaoBoleto
-from apps.conciliacao.servico import conciliar
 
 
 class CorrecaoForm(forms.Form):
@@ -56,10 +54,7 @@ def detalhe(request, pk):
         dados = dict(formulario.cleaned_data)
         observacao = dados.pop("observacao")
         try:
-            # A conciliação roda junto: a conta corrigida não espera o próximo comando.
-            with transaction.atomic():
-                corrigir_boleto(boleto.pk, Campos(**dados), request.user, observacao)
-                conciliar()
+            corrigir_boleto(boleto.pk, Campos(**dados), request.user, observacao)
         except CorrecaoRecusada as erro:
             for motivo in erro.motivos:
                 formulario.add_error(None, motivo)

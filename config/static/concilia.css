@@ -21,6 +21,9 @@ th { font-size: .875rem; color: var(--apoio); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1.25rem; margin: 0; }
 dt { color: var(--apoio); }
 dd { margin: 0; overflow-wrap: anywhere; }
+.painel { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+.painel div { background: #fff; border: 1px solid var(--linha); padding: .9rem 1rem; }
+.painel dd { font-size: 2.25rem; font-weight: 600; line-height: 1.2; margin: 0; }
 .formulario { max-width: 640px; }
 .formulario label { display: block; font-weight: 600; }
 .formulario input:not([type=hidden]), .formulario select { width: 100%; font: inherit; padding: .5rem; border: 1px solid #8794a5; border-radius: 4px; background: #fff; }

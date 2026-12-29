@@ -94,6 +94,32 @@ def test_inicio_mostra_as_pendencias(client, pessoa, boleto):
     assert pagina.context["pendencias"] == {"categorias": 1, "boletos": 1, "conciliacoes": 1}
 
 
+def test_painel_bate_com_o_banco(client, pessoa):
+    for numero in range(1, 5):
+        criar_conta(numero)
+    importar(pagamento(1), pagamento(2, rejeitado=True), pagamento(9))
+    conciliar()
+
+    painel = client.get(reverse("inicio")).context["painel"]
+
+    assert [(g["nome"], g["total"]) for g in painel["grupos"]] == [
+        ("Conciliados", 1),
+        ("Pendentes", 2),
+        ("Divergências", 2),
+    ]
+    assert painel["total"] == Conciliacao.objects.filter(atual=True).count() == 5
+    linhas = {linha["situacao"]: linha["total"] for g in painel["grupos"] for linha in g["linhas"]}
+    assert linhas["em_aberto"] == 2
+    assert linhas["rejeitado"] == linhas["sem_correspondencia"] == 1
+
+
+def test_painel_mostra_todas_as_situacoes_mesmo_sem_casos(client, pessoa):
+    painel = client.get(reverse("inicio")).context["painel"]
+
+    linhas = [linha["situacao"] for grupo in painel["grupos"] for linha in grupo["linhas"]]
+    assert sorted(linhas) == sorted(Conciliacao.Situacao.values)
+
+
 # Categorias
 
 
@@ -183,6 +209,19 @@ def test_correcao_passa_pelas_mesmas_conferencias(client, pessoa, boleto, mudanc
     pagina = client.post(reverse("boleto", args=[boleto.pk]), dados_do_boleto(**mudancas))
 
     assert motivo in pagina.content.decode()
+    boleto.refresh_from_db()
+    assert boleto.situacao == Boleto.Situacao.REVISAO
+    assert not CorrecaoBoleto.objects.exists()
+
+
+def test_correcao_e_desfeita_se_a_conciliacao_falhar(client, pessoa, boleto, monkeypatch):
+    def falhar():
+        raise RuntimeError("falha de teste")
+
+    monkeypatch.setattr("apps.conciliacao.servico.conciliar", falhar)
+    with pytest.raises(RuntimeError):
+        client.post(reverse("boleto", args=[boleto.pk]), dados_do_boleto())
+
     boleto.refresh_from_db()
     assert boleto.situacao == Boleto.Situacao.REVISAO
     assert not CorrecaoBoleto.objects.exists()

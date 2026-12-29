@@ -8,6 +8,7 @@ from django.db import transaction
 from apps.boletos.leitura import Campos, conferir
 from apps.boletos.models import Boleto, CorrecaoBoleto
 from apps.boletos.servico import codigo_da_linha, comparar_com_a_conta
+from apps.boletos.sinais import boleto_corrigido
 
 
 class CorrecaoRecusada(Exception):
@@ -51,4 +52,5 @@ def corrigir_boleto(boleto_id: int, campos: Campos, usuario, observacao: str = "
     boleto.situacao = Boleto.Situacao.LIDO
     boleto.motivos = []
     boleto.save()
+    boleto_corrigido.send(sender=Boleto, boleto=boleto)
     return boleto

@@ -64,3 +64,8 @@ def conciliar() -> Resumo:
     Conciliacao.objects.filter(pk__in=antigas).update(atual=False, substituida_em=timezone.now())
     Conciliacao.objects.bulk_create(Conciliacao(**vars(decisao)) for decisao, _ in novas)
     return Resumo(Counter(decisao.situacao for decisao in decisoes), len(novas))
+
+
+def conciliar_apos_correcao(**_) -> None:
+    """A conta corrigida não espera o próximo comando."""
+    conciliar()

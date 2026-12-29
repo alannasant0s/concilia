@@ -6,6 +6,7 @@ from django.views.decorators.http import require_safe
 
 from apps.boletos.models import Boleto
 from apps.categorizacao.views import contas_da_fila
+from apps.conciliacao.painel import montar_painel
 from apps.conciliacao.revisao import pendentes
 
 
@@ -27,4 +28,5 @@ def inicio(request):
         "boletos": Boleto.objects.filter(situacao=Boleto.Situacao.REVISAO).count(),
         "conciliacoes": pendentes().count(),
     }
-    return render(request, "inicio.html", {"pendencias": pendencias})
+    contexto = {"painel": montar_painel(), "pendencias": pendencias}
+    return render(request, "inicio.html", contexto)

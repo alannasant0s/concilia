@@ -60,3 +60,15 @@ Nos dados do projeto, 509 dos 510 casos bateram com o gabarito. O outro ficou em
 - **Corrigir não é forçar.** O boleto corrigido só é aceito se passar pelas mesmas conferências da leitura. O que o sistema tinha lido fica guardado.
 - **A conclusão não apaga a regra.** Na conciliação, a pessoa registra o que concluiu, e a situação dada pelas regras continua visível. Se a situação mudar, o caso volta para a fila.
 - **Login por padrão.** Um middleware exige login em todas as telas, então uma tela nova já nasce protegida.
+
+## Avaliação
+
+- **Só o pacote `avaliacao` lê o gabarito.** Um teste impede que os módulos da aplicação importem esse pacote ou o gerador.
+- **O relatório mede o sistema, não a pessoa.** Uma categoria corrigida na tela não melhora o acerto do modelo, e um boleto corrigido continua contando como revisão. A exceção é a conciliação, que já reflete a correção do boleto; nesse caso, o relatório avisa.
+- **Erro sem aviso vem primeiro.** Um caso errado enviado para revisão custa tempo. Um caso errado tratado como certo pode passar despercebido.
+- **A prova final rodou uma vez.** Prompt e limite foram congelados em um commit antes de enviar as contas de setembro a dezembro. O Gemini acertou 161 de 164, contra 133 das palavras-chave, e nenhuma das duas versões aprovou uma categoria errada. Os 3 erros dele são de descrições vagas e foram para revisão.
+- **A prova final tem um limite.** Ela usa contas novas, mas não textos muito diferentes: os 40 fornecedores aparecem nos dois períodos, e 159 das 164 descrições seguem modelos de frase já vistos de janeiro a agosto.
+
+## Dependências entre os módulos
+
+A conciliação usa os boletos, e corrigir um boleto precisa atualizar a conciliação. Para os dois módulos não dependerem um do outro, o de boletos envia um sinal do Django, e a conciliação responde a ele na mesma transação. Se a conciliação falhar, a correção é desfeita. As dependências permitidas estão em `tests/test_arquitetura.py`.

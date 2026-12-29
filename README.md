@@ -10,7 +10,7 @@ Trabalho com conciliação de pagamentos no dia a dia, e este projeto replica um
 
 Pagamento rejeitado, valor divergente, boleto duplicado, pagamento sem conta e conta sem pagamento vão para revisão com o motivo registrado.
 
-Status: leitura, conciliação, categorização e telas de revisão prontas. Relatório de avaliação e painel em desenvolvimento.
+Status: leitura, conciliação, categorização, telas de revisão, painel e relatório de avaliação prontos.
 
 ## Resultados
 
@@ -26,7 +26,24 @@ A base tem 500 contas, 75 delas com um problema inserido de propósito, e mais 1
 
 O boleto não lido e a situação diferente são o mesmo caso: o OCR trocou um dígito do CNPJ, a validação barrou e ele foi para revisão.
 
-A base é sintética e foi gerada para exercitar essas regras. O resultado mostra que as regras foram bem implementadas, não como se sairiam com dados reais. A avaliação da categorização será publicada junto com o relatório.
+A base é sintética e foi gerada para exercitar essas regras. O resultado mostra que as regras foram bem implementadas, não como se sairiam com dados reais.
+
+### Categorização
+
+Prompt e limite de confiança foram ajustados com as contas de janeiro a agosto e congelados em um commit. Só depois as 164 contas de setembro a dezembro foram enviadas ao modelo, uma única vez.
+
+| Setembro a dezembro, 164 contas | Palavras-chave | Gemini 3.5 Flash-Lite |
+|---|---|---|
+| Sugestões certas | 133 (81,1%) | 161 (98,2%) |
+| Enviadas para revisão | 53 (32,3%) | 16 (9,8%) |
+| Categorias erradas aprovadas | 0 | 0 |
+| Custo por 100 contas | 0 | US$ 0,025 |
+
+Os 3 erros do Gemini são de descrições sem informação suficiente, como "NF 2652", e os três foram para revisão. O limite de confiança de 0,95 tem um preço: as outras 13 contas em revisão estavam certas.
+
+O teste é mais fácil do que um caso real. Os 40 fornecedores aparecem nos dois períodos, e 159 das 164 descrições seguem modelos de frase que já existiam entre janeiro e agosto.
+
+O relatório completo, com tempo, custo e volume de revisão, está em [docs/avaliacao.md](docs/avaliacao.md).
 
 ## Arquitetura
 
@@ -88,7 +105,15 @@ docker compose exec web python manage.py categorizar --todas
 docker compose exec web python manage.py createsuperuser
 ```
 
-A aplicação fica em http://localhost:8000.
+A aplicação fica em http://localhost:8000. A página inicial mostra o painel com conciliados, pendentes e divergências.
+
+Para comparar o resultado com o gabarito e gerar o relatório:
+
+```bash
+docker compose exec web python -m avaliacao
+```
+
+O comando substitui `docs/avaliacao.md`. Com a configuração padrão, o relatório traz só as palavras-chave.
 
 Testes:
 

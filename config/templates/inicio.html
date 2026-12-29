@@ -1,12 +1,40 @@
 {% extends "base.html" %}
 {% block conteudo %}
-<h1>O que precisa de uma pessoa</h1>
+<h1>Conciliação de boletos</h1>
+{% if painel.total %}
+<dl class="painel">
+  {% for grupo in painel.grupos %}
+  <div><dt>{{ grupo.nome }}</dt><dd>{{ grupo.total }}</dd></div>
+  {% endfor %}
+</dl>
+<p class="apoio">De {{ painel.total }} casos: contas a pagar e pagamentos sem conta correspondente.</p>
+{% else %}
+<p>Nenhuma conciliação ainda. Rode o comando <code>conciliar</code> depois de importar os retornos do banco.</p>
+{% endif %}
+
+<h2>O que precisa de uma pessoa</h2>
 <div class="tabela"><table>
-  <thead><tr><th>Fila</th><th class="numero">Pendentes</th></tr></thead>
+  <thead><tr><th>Fila</th><th class="numero">Sem revisão</th></tr></thead>
   <tbody>
+    <tr><td><a href="{% url 'conciliacoes' %}">Conciliações sem conclusão</a></td><td class="numero">{{ pendencias.conciliacoes }}</td></tr>
     <tr><td><a href="{% url 'categorias' %}">Categorias para revisar</a></td><td class="numero">{{ pendencias.categorias }}</td></tr>
     <tr><td><a href="{% url 'boletos' %}">Boletos que o sistema não leu com segurança</a></td><td class="numero">{{ pendencias.boletos }}</td></tr>
-    <tr><td><a href="{% url 'conciliacoes' %}">Conciliações sem conclusão</a></td><td class="numero">{{ pendencias.conciliacoes }}</td></tr>
   </tbody>
 </table></div>
+
+{% if painel.total %}
+<h2>Casos por situação</h2>
+<div class="tabela"><table>
+  <thead><tr><th>Grupo</th><th>Situação</th><th class="numero">Casos</th></tr></thead>
+  <tbody>
+    {% for grupo in painel.grupos %}{% for linha in grupo.linhas %}
+    <tr>
+      <td>{{ grupo.nome }}</td>
+      <td>{% if linha.situacao == "conciliado" or not linha.total %}{{ linha.nome }}{% else %}<a href="{% url 'conciliacoes' %}?situacao={{ linha.situacao }}">{{ linha.nome }}</a>{% endif %}</td>
+      <td class="numero">{{ linha.total }}</td>
+    </tr>
+    {% endfor %}{% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
 {% endblock %}
