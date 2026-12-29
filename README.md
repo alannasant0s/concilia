@@ -10,7 +10,17 @@ Trabalho com conciliação de pagamentos no dia a dia, e este projeto replica um
 
 Pagamento rejeitado, valor divergente, boleto duplicado, pagamento sem conta e conta sem pagamento vão para revisão com o motivo registrado.
 
-Status: leitura, conciliação, categorização, telas de revisão, painel e relatório de avaliação prontos.
+## O sistema
+
+![Painel com 412 casos conciliados, 26 pendentes e 72 divergências, e as filas que precisam de uma pessoa](docs/imagens/painel.png)
+
+Cada sugestão da IA abaixo do limite de confiança entra em uma fila, com o motivo:
+
+![Fila de categorias para revisar, com a sugestão, a confiança e o motivo de cada conta](docs/imagens/fila-de-categorias.png)
+
+Quem revisa vê a explicação do modelo e o histórico, e a decisão registrada passa a valer:
+
+![Revisão da categoria de uma conta com descrição vaga, com a sugestão do Gemini e o histórico de decisões](docs/imagens/revisao-de-categoria.png)
 
 ## Resultados
 
@@ -49,6 +59,66 @@ O relatório completo, com tempo, custo e volume de revisão, está em [docs/ava
 
 ![Arquitetura do Concilia: boletos, retorno do banco e contas a pagar são validados, a conciliação é feita por regras, a IA só sugere a categoria e as dúvidas vão para revisão humana](docs/arquitetura.svg)
 
+## Como rodar
+
+Requisitos: Git e Docker.
+
+```bash
+git clone https://github.com/alannasant0s/concilia.git
+cd concilia
+cp .env.example .env
+```
+
+Defina uma `DJANGO_SECRET_KEY` longa e aleatória no `.env` e suba a aplicação:
+
+```bash
+docker compose up --build -d
+```
+
+Gere a base fictícia e execute o fluxo. A leitura dos 500 boletos leva de 1 a 3 minutos.
+
+```bash
+docker compose exec web python -m gerador
+docker compose exec web python manage.py importar_csvs dados
+docker compose exec web python manage.py ler_boletos dados/boletos
+docker compose exec web python manage.py importar_retornos dados/retorno
+docker compose exec web python manage.py conciliar
+docker compose exec web python manage.py categorizar --todas
+docker compose exec web python manage.py createsuperuser
+```
+
+A aplicação fica em http://localhost:8000. A página inicial mostra o painel com conciliados, pendentes e divergências.
+
+Para comparar o resultado com o gabarito e gerar o relatório:
+
+```bash
+docker compose exec web python -m avaliacao --saida dados/avaliacao.md
+```
+
+Com a configuração padrão, o relatório traz só as palavras-chave. O publicado em [docs/avaliacao.md](docs/avaliacao.md) inclui o Gemini.
+
+Testes:
+
+```bash
+docker compose exec web pytest
+```
+
+### Categorização com Gemini
+
+A configuração padrão usa palavras-chave e não depende de API. Para usar o Gemini, crie uma chave no [Google AI Studio](https://aistudio.google.com/apikey) e altere o `.env`:
+
+```text
+CATEGORIZADOR=gemini
+GEMINI_API_KEY=sua_chave
+```
+
+```bash
+docker compose up -d --force-recreate web
+docker compose exec web python manage.py categorizar --quantidade 10
+```
+
+Se a cota acabar, o comando é interrompido e a próxima execução processa só as contas pendentes.
+
 ## Decisões técnicas
 
 ### Conciliação por regras, IA só na categoria
@@ -77,66 +147,6 @@ Palavras-chave, Gemini e Claude implementam a mesma interface e são escolhidos 
 
 As demais decisões estão em [docs/decisoes.md](docs/decisoes.md).
 
-## Como rodar
-
-Requisitos: Git e Docker.
-
-```bash
-git clone https://github.com/alannasant0s/concilia.git
-cd concilia
-cp .env.example .env
-```
-
-Defina uma `DJANGO_SECRET_KEY` longa e aleatória no `.env` e suba a aplicação:
-
-```bash
-docker compose up --build -d
-```
-
-Gere a base fictícia e execute o fluxo. A leitura dos 500 boletos leva cerca de 3 minutos.
-
-```bash
-docker compose exec web python -m gerador
-docker compose exec web python manage.py importar_csvs dados
-docker compose exec web python manage.py ler_boletos dados/boletos
-docker compose exec web python manage.py importar_retornos dados/retorno
-docker compose exec web python manage.py conciliar
-docker compose exec web python manage.py categorizar --todas
-docker compose exec web python manage.py createsuperuser
-```
-
-A aplicação fica em http://localhost:8000. A página inicial mostra o painel com conciliados, pendentes e divergências.
-
-Para comparar o resultado com o gabarito e gerar o relatório:
-
-```bash
-docker compose exec web python -m avaliacao
-```
-
-O comando substitui `docs/avaliacao.md`. Com a configuração padrão, o relatório traz só as palavras-chave.
-
-Testes:
-
-```bash
-docker compose exec web pytest
-```
-
-### Categorização com Gemini
-
-A configuração padrão usa palavras-chave e não depende de API. Para usar o Gemini, crie uma chave no [Google AI Studio](https://aistudio.google.com/apikey) e altere o `.env`:
-
-```text
-CATEGORIZADOR=gemini
-GEMINI_API_KEY=sua_chave
-```
-
-```bash
-docker compose up -d --force-recreate web
-docker compose exec web python manage.py categorizar --quantidade 10
-```
-
-Se a cota acabar, o comando é interrompido e a próxima execução processa só as contas pendentes.
-
 ## Limitações
 
 - O Docker Compose é para uso local: roda o servidor de desenvolvimento do Django, com debug ativo.
@@ -145,3 +155,7 @@ Se a cota acabar, o comando é interrompido e a próxima execução processa só
 - Não se conecta a bancos, não gera remessa e não executa pagamentos.
 - Os CNPJs fictícios têm dígito verificador inválido de propósito, para não coincidirem com os de empresas reais. O sistema valida só o formato.
 - No plano gratuito do Gemini, o Google pode usar os dados enviados para melhorar seus produtos. Com dados reais, seria necessário um plano pago ou um modelo local.
+
+## Licença
+
+[MIT](LICENSE).

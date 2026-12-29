@@ -55,6 +55,15 @@ def test_pdfs_digitais_trazem_todos_os_campos(dados, pasta):
             assert esperado in texto, (conta.boleto, esperado)
 
 
+def test_todo_pdf_diz_que_e_ficticio(dados, pasta):
+    # Nos escaneados o aviso impresso virou imagem, mas o título do arquivo também o traz.
+    for conta in dados.contas:
+        pdf = pypdfium2.PdfDocument(pasta / conta.boleto)
+        titulo = pdf.get_metadata_value("Title")
+        pdf.close()
+        assert titulo == AVISO, conta.boleto
+
+
 def test_pdfs_ruins_tem_so_imagem(dados, pasta):
     ruins = [c for c in dados.contas if c.problema == Problema.PDF_RUIM]
     assert len(ruins) == 16
