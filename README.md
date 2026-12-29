@@ -1,5 +1,7 @@
 # Concilia
 
+[![Testes](https://github.com/alannasant0s/concilia/actions/workflows/testes.yml/badge.svg)](https://github.com/alannasant0s/concilia/actions/workflows/testes.yml)
+
 Confere se os boletos pagos pelo banco correspondem às contas a pagar e separa para revisão o que não bate. Lê boletos em PDF e o retorno bancário CNAB 240, concilia por regras e usa IA só para sugerir a categoria contábil.
 
 Python 3.12, Django 5.2, PostgreSQL 17, Docker, Tesseract, Gemini/Claude, pytest e GitHub Actions.
@@ -125,35 +127,12 @@ Se a cota acabar, o comando é interrompido e a próxima execução processa só
 
 ## Decisões técnicas
 
-### Conciliação por regras, IA só na categoria
+- **Conciliação por regras.** O resultado precisa ser sempre o mesmo e explicável em uma auditoria. A IA só sugere a categoria contábil, que depende de interpretar descrições livres.
+- **O OCR não é aceito sozinho.** A leitura passa por três conferências: dígitos verificadores, dados impressos e dados da conta. Em um teste com 40 boletos degradados, a terceira barrou 4 erros que tinham passado pelas outras.
+- **Importar duas vezes não duplica.** O hash reconhece o arquivo repetido, e restrições do PostgreSQL protegem mesmo se a aplicação falhar.
+- **Uma conciliação por vez.** Duas execuções simultâneas podiam gravar um resultado antigo por cima do novo. Uma trava do PostgreSQL impede isso, e os testes reproduzem o caso.
 
-A conciliação compara identificadores e valores. Precisa dar sempre o mesmo resultado e ser explicável em uma auditoria, por isso é feita por regras. O modelo de linguagem só sugere a categoria contábil, que depende de interpretar descrições livres como "Translado e pernoite, evento de jan/2026".
-
-### Validação do OCR em três níveis
-
-Os dígitos verificadores da linha digitável não cobrem o CNPJ nem o número do documento. A leitura só é aceita depois de conferir os dígitos, comparar valor e vencimento impressos com a linha digitável e comparar valor, vencimento e CNPJ com a conta. Em um teste com 40 boletos degradados, 4 passaram pelos dois primeiros níveis com um campo errado e foram barrados no terceiro.
-
-### Importação idempotente
-
-Reimportar o mesmo arquivo não duplica registros: o hash identifica o que já entrou, e restrições de unicidade no PostgreSQL garantem isso mesmo se a aplicação falhar. Se o mesmo pagamento vier em outro arquivo, a conciliação aponta suspeita de duplicidade. Cada arquivo entra inteiro ou é recusado. No retorno CNAB, quantidade ou soma incorreta no lote recusa o arquivo e informa a linha.
-
-### Resultado independente da ordem dos arquivos
-
-As regras avaliam todos os pagamentos em conjunto. Se um segundo pagamento da mesma conta chega depois, o primeiro também passa a ser suspeito, e a decisão anterior fica no histórico.
-
-### Histórico de decisões
-
-Na categorização, cada decisão registra origem, modelo, versão, confiança, data e, quando há revisão, quem decidiu. Na conciliação, registra a regra aplicada, os motivos, a diferença de valor e a data. A conclusão de quem revisou fica à parte e não altera o resultado da regra. Decisões substituídas continuam no banco, e o sistema não sobrescreve uma categoria definida por uma pessoa.
-
-### Modelo de linguagem substituível
-
-Palavras-chave, Gemini e Claude implementam a mesma interface e são escolhidos por configuração. A resposta é validada contra o plano de contas. Categoria inexistente, JSON inválido ou confiança abaixo do limite levam a conta para revisão. Se a API falha, a conta vai para revisão ou mantém a última sugestão válida. Os testes não acessam a rede.
-
-### Execuções simultâneas
-
-Duas conciliações ao mesmo tempo podiam gravar um resultado antigo por cima do novo. Uma trava do PostgreSQL, obtida antes da leitura, faz uma esperar a outra. Os testes reproduzem o caso com conexões separadas.
-
-As demais decisões e as falhas encontradas estão em [docs/decisoes.md](docs/decisoes.md).
+Os motivos, o que foi medido e as falhas encontradas estão em [docs/decisoes.md](docs/decisoes.md).
 
 ## Limitações
 
