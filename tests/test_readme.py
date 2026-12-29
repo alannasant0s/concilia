@@ -49,7 +49,8 @@ def test_leitura_e_conciliacao_iguais_ao_relatorio():
 
 def test_categorias_iguais_ao_relatorio():
     teste = secao(RELATORIO, "### Teste: setembro a dezembro\n")
-    versoes = [celulas(teste, nome) for nome in ("Palavras-chave", "gemini-3.5-flash-lite")]
+    nomes = ("Palavras-chave", "Consulta ao histórico", "gemini-3.5-flash-lite")
+    versoes = [celulas(teste, nome) for nome in nomes]
 
     for coluna, no_readme in enumerate(
         ("Sugestões certas", "Enviadas para revisão", "Categorias erradas aprovadas")
@@ -58,8 +59,6 @@ def test_categorias_iguais_ao_relatorio():
         assert celulas(README, no_readme) == esperado
 
     custo = secao(RELATORIO, "## Custo e tempo\n")
-    esperado = [
-        celulas(custo, f"Categoria, {nome}")[1]
-        for nome in ("Palavras-chave", "gemini-3.5-flash-lite")
-    ]
-    assert celulas(README, "Custo por 100 contas") == esperado
+    palavras, modelo = (celulas(custo, f"Categoria, {nome}")[1] for nome in nomes[::2])
+    # A consulta não chama nenhum serviço, então não aparece na tabela de custo do relatório.
+    assert celulas(README, "Custo por 100 contas") == [palavras, "0", modelo]

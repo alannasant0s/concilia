@@ -51,6 +51,11 @@ Os ajustes usaram só janeiro a agosto. Setembro a dezembro mostra o resultado e
 | --- | --- | --- | --- | --- | --- |
 | Palavras-chave | 133 de 164 (81,1%) | 53 de 164 (32,3%) | 0 | 4 de 4 (100,0%) | 0 |
 | gemini-3.5-flash-lite | 161 de 164 (98,2%) | 16 de 164 (9,8%) | 0 | 4 de 4 (100,0%) | 0 |
+| Consulta ao histórico | 160 de 164 (97,6%) | 5 de 164 (3,0%) | 3 | 1 de 4 (25,0%) | 0 |
+
+A consulta ao histórico não faz parte do sistema. É uma comparação: repete a categoria que a mesma frase teve entre janeiro e agosto, sem contar mês e números, e usa a do fornecedor quando a frase é nova. Só aprova frase que sempre teve a mesma categoria. Ela depende das 336 contas já classificadas, que o modelo não recebe.
+
+Descrições do teste que repetem uma frase de janeiro a agosto: 159 de 164 (97,0%).
 
 ### Desenvolvimento: janeiro a agosto
 

@@ -44,12 +44,16 @@ A base é sintética e foi gerada para exercitar essas regras. O resultado mostr
 
 Prompt e limite de confiança foram ajustados com as contas de janeiro a agosto e congelados em um commit. Só depois as 164 contas de setembro a dezembro foram enviadas ao modelo, uma única vez.
 
-| Setembro a dezembro, 164 contas | Palavras-chave | Gemini 3.5 Flash-Lite |
-|---|---|---|
-| Sugestões certas | 133 (81,1%) | 161 (98,2%) |
-| Enviadas para revisão | 53 (32,3%) | 16 (9,8%) |
-| Categorias erradas aprovadas | 0 | 0 |
-| Custo por 100 contas | 0 | US$ 0,025 |
+| Setembro a dezembro, 164 contas | Palavras-chave | Consulta ao histórico | Gemini 3.5 Flash-Lite |
+|---|---|---|---|
+| Sugestões certas | 133 (81,1%) | 160 (97,6%) | 161 (98,2%) |
+| Enviadas para revisão | 53 (32,3%) | 5 (3,0%) | 16 (9,8%) |
+| Categorias erradas aprovadas | 0 | 3 | 0 |
+| Custo por 100 contas | 0 | 0 | US$ 0,025 |
+
+A consulta ao histórico não faz parte do sistema. Ela repete a categoria que a mesma frase teve entre janeiro e agosto, e serve para saber se o modelo ganha de uma solução simples. **Em acertos, não ganha:** é praticamente um empate. A diferença está nas descrições vagas. A consulta aprovou 3 categorias erradas porque a frase tinha aparecido uma única vez, e o modelo mandou as três para revisão. Exigir mais exemplos por frase talvez resolvesse isso sem IA, mas a regra não foi ajustada depois de ver o resultado.
+
+O modelo dispensa o histórico classificado, o que ajuda no começo. Com histórico e frases que se repetem, a consulta deveria vir primeiro, e o modelo ficaria com o que é novo.
 
 Os 3 erros do Gemini são de descrições sem informação suficiente, como "NF 2652", e os três foram para revisão. O limite de confiança de 0,95 tem um preço: as outras 13 contas em revisão estavam certas.
 

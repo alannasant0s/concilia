@@ -5,6 +5,7 @@ from statistics import median
 
 from apps.conciliacao.models import Conciliacao
 from avaliacao import coleta
+from avaliacao.consulta import Exemplo, consultar, frase
 from avaliacao.gabarito import Caso
 from avaliacao.medidas import (
     com_limite,
@@ -92,6 +93,24 @@ def _nome(versao) -> str:
     return "Palavras-chave" if versao.origem == "palavras_chave" else versao.nome
 
 
+def _consulta(desenvolvimento, teste, descricoes) -> tuple[dict, list[str]]:
+    """O que uma tabela com as decisões de janeiro a agosto responderia no teste."""
+    historico = [Exemplo(*descricoes[caso.conta], caso.categoria) for caso in desenvolvimento]
+    decisoes = {caso.conta: consultar(historico, *descricoes[caso.conta]) for caso in teste}
+    conhecidas = {frase(exemplo.descricao) for exemplo in historico}
+    repetidas = sum(frase(descricoes[caso.conta][1]) in conhecidas for caso in teste)
+    return decisoes, [
+        "",
+        "A consulta ao histórico não faz parte do sistema. É uma comparação: repete a categoria "
+        "que a mesma frase teve entre janeiro e agosto, sem contar mês e números, e usa a do "
+        "fornecedor quando a frase é nova. Só aprova frase que sempre teve a mesma categoria. Ela "
+        f"depende das {len(historico)} contas já classificadas, que o modelo não recebe.",
+        "",
+        f"Descrições do teste que repetem uma frase de janeiro a agosto: "
+        f"{_parte(repetidas, len(teste))}.",
+    ]
+
+
 def _categorias(versoes, desenvolvimento, teste) -> list[str]:
     cabecalho = [
         "Versão",
@@ -109,14 +128,19 @@ def _categorias(versoes, desenvolvimento, teste) -> list[str]:
         "que não serviram para ajustar o prompt nem o limite. Os fornecedores e os modelos de "
         "frase se repetem nos dois períodos, então o teste é mais fácil do que um caso real.",
     ]
+    descricoes = coleta.descricoes()
     for titulo, casos in (
         ("Teste: setembro a dezembro", teste),
         ("Desenvolvimento: janeiro a agosto", desenvolvimento),
     ):
         linhas = [_linha_da_versao(_nome(v), medir_categorias(casos, v.decisoes)) for v in versoes]
-        texto += ["", f"### {titulo}", "", *_tabela(cabecalho, linhas)]
+        explicacao = []
+        if casos is teste and teste and desenvolvimento:
+            decisoes, explicacao = _consulta(desenvolvimento, teste, descricoes)
+            medida = medir_categorias(teste, decisoes)
+            linhas.append(_linha_da_versao("Consulta ao histórico", medida))
+        texto += ["", f"### {titulo}", "", *_tabela(cabecalho, linhas), *explicacao]
 
-    descricoes = coleta.descricoes()
     corretas = {caso.conta: caso.categoria for caso in teste + desenvolvimento}
     erros = [
         [_nome(v), periodo, conta, *descricoes[conta], v.decisoes[conta].categoria, corretas[conta]]

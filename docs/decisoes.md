@@ -78,6 +78,7 @@ As corridas são reproduzidas em `tests/test_concorrencia.py`, com conexões sep
 - **Erro sem aviso vem primeiro.** Um caso errado enviado para revisão custa tempo. Um caso errado tratado como certo pode passar despercebido.
 - **A prova final rodou uma vez.** Prompt e limite foram congelados em um commit antes de enviar as contas de setembro a dezembro. O Gemini acertou 161 de 164, contra 133 das palavras-chave, e nenhuma das duas versões aprovou uma categoria errada. Os 3 erros dele são de descrições vagas e foram para revisão.
 - **A prova final tem um limite.** Ela usa contas novas, mas não textos muito diferentes: os 40 fornecedores aparecem nos dois períodos, e 159 das 164 descrições seguem modelos de frase já vistos de janeiro a agosto.
+- **O modelo foi comparado com uma solução simples.** Uma tabela que repete a categoria já usada para a mesma frase acertou 160 de 164, quase o mesmo que o Gemini. Então os 98,2% não provam que a IA era necessária. A tabela aprovou 3 categorias erradas, todas em descrições vagas vistas uma só vez no histórico; o Gemini mandou as três para revisão. A comparação foi feita depois da prova final, com a regra de aprovação definida antes de ver o resultado, e não mudou o sistema.
 
 ## Dependências entre os módulos
 
