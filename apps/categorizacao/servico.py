@@ -3,13 +3,18 @@
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal
 
-from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.categorizacao.categorizadores import Categorizador, FalhaDoModelo, LimiteDeUso, Pedido
+from apps.categorizacao.categorizadores import (
+    Categorizador,
+    FalhaDoModelo,
+    LimiteDeUso,
+    Pedido,
+    limite_de,
+)
 from apps.categorizacao.models import Categorizacao
-from apps.categorizacao.validacao import interpretar
+from apps.categorizacao.validacao import INICIO_DO_MOTIVO, interpretar, motivo_da_confianca
 from apps.financeiro.models import CategoriaContabil, ContaAPagar
 
 FALHAS_SEGUIDAS = 3
@@ -27,6 +32,7 @@ class Resumo:
     aprovadas: int = 0
     em_revisao: int = 0
     falhas: int = 0
+    reavaliadas: int = 0
     tokens_entrada: int = 0
     tokens_saida: int = 0
     interrompida: bool = False
@@ -86,11 +92,48 @@ def _registrar(nova: Categorizacao) -> None:
     nova.save()
 
 
+@transaction.atomic
+def _aplicar_limite(categorizador: Categorizador, limite: Decimal) -> int:
+    """Quando o limite muda, julga de novo as respostas já guardadas, sem chamar o modelo."""
+    desatualizadas = (
+        Categorizacao.objects.select_for_update()
+        .filter(
+            atual=True,
+            origem=categorizador.origem,
+            modelo=categorizador.modelo,
+            versao=categorizador.versao,
+            falha=False,
+            confianca__isnull=False,
+        )
+        .exclude(limite=limite)
+        .order_by("conta_id")
+    )
+    antigas = list(desatualizadas)
+    for antiga in antigas:
+        outros = [m for m in antiga.motivos if not m.startswith(INICIO_DO_MOTIVO)]
+        motivos = outros + motivo_da_confianca(antiga.confianca, limite)
+        _substituir(antiga)
+        # Tokens e tempo ficam só na resposta original, para não serem contados duas vezes.
+        Categorizacao.objects.create(
+            conta_id=antiga.conta_id,
+            situacao=Situacao.REVISAO if motivos else Situacao.APROVADA,
+            categoria_id=antiga.categoria_id,
+            origem=antiga.origem,
+            modelo=antiga.modelo,
+            versao=antiga.versao,
+            confianca=antiga.confianca,
+            limite=limite,
+            justificativa=antiga.justificativa,
+            motivos=motivos,
+        )
+    return len(antigas)
+
+
 def categorizar(categorizador: Categorizador, quantidade: int | None = None) -> Resumo:
-    limite = Decimal(settings.CATEGORIZACAO_LIMITE)
+    limite = limite_de(categorizador)
     plano = {categoria.codigo: categoria for categoria in CategoriaContabil.objects.all()}
     categorias = tuple((codigo, categoria.nome) for codigo, categoria in plano.items())
-    resumo = Resumo()
+    resumo = Resumo(reavaliadas=_aplicar_limite(categorizador, limite))
     seguidas = 0
 
     for conta in list(contas_a_processar(categorizador)[:quantidade]):
@@ -120,6 +163,7 @@ def categorizar(categorizador: Categorizador, quantidade: int | None = None) -> 
         seguidas = 0
         nova.tokens_entrada = resposta.tokens_entrada
         nova.tokens_saida = resposta.tokens_saida
+        nova.duracao_ms = resposta.duracao_ms
         if resposta.problema:
             nova.motivos = [resposta.problema]
         else:

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 CAMPOS = {"categoria", "confianca", "justificativa"}
+INICIO_DO_MOTIVO = "confiança "
 JSON_INVALIDO = "a resposta não é um JSON válido no formato esperado"
 
 
@@ -40,6 +41,12 @@ def _ler(texto: str) -> dict | None:
     return dados
 
 
+def motivo_da_confianca(confianca: Decimal, limite: Decimal) -> list[str]:
+    if confianca >= limite:
+        return []
+    return [f"{INICIO_DO_MOTIVO}{confianca:.2f} abaixo do limite {limite:.2f}".replace(".", ",")]
+
+
 def interpretar(texto: str, categorias: Collection[str], limite: Decimal) -> Sugestao:
     """Devolve a sugestão. Se houver motivos, ela precisa da revisão de uma pessoa."""
     dados = _ler(texto)
@@ -54,7 +61,5 @@ def interpretar(texto: str, categorias: Collection[str], limite: Decimal) -> Sug
     elif categoria not in categorias:
         motivos.append(f"a categoria {categoria[:20]} não existe no plano de contas")
         categoria = None
-    if confianca < limite:
-        motivo = f"confiança {confianca:.2f} abaixo do limite {limite:.2f}"
-        motivos.append(motivo.replace(".", ","))
+    motivos += motivo_da_confianca(confianca, limite)
     return Sugestao(categoria, confianca, dados["justificativa"], motivos)

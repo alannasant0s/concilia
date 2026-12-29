@@ -1,6 +1,10 @@
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.categorizacao.categorizadores import ConfiguracaoInvalida, criar_categorizador
+from apps.categorizacao.categorizadores import (
+    ConfiguracaoInvalida,
+    criar_categorizador,
+    limite_de,
+)
 from apps.categorizacao.servico import categorizar
 from apps.financeiro.models import CategoriaContabil
 
@@ -18,13 +22,16 @@ class Command(BaseCommand):
             raise CommandError("A quantidade deve ser maior que zero.")
         try:
             categorizador = criar_categorizador()
+            limite = limite_de(categorizador)
         except ConfiguracaoInvalida as erro:
             raise CommandError(str(erro)) from None
         if not CategoriaContabil.objects.exists():
             raise CommandError("Importe o plano de contas antes, com o comando importar_csvs.")
 
-        self.stdout.write(f"Versão: {categorizador.modelo}")
+        self.stdout.write(f"Versão: {categorizador.modelo}, limite de confiança {limite}")
         resumo = categorizar(categorizador, None if todas else quantidade)
+        if resumo.reavaliadas:
+            self.stdout.write(f"{resumo.reavaliadas} respostas julgadas de novo com esse limite")
         self.stdout.write(
             f"{resumo.aprovadas} aprovadas, {resumo.em_revisao} em revisão, {resumo.falhas} falhas"
         )

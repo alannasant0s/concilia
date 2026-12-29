@@ -12,7 +12,7 @@ import time
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 import anthropic
 from django.conf import settings
@@ -52,6 +52,11 @@ class Resposta:
     tokens_entrada: int = 0
     tokens_saida: int = 0
     problema: str = ""  # o serviço respondeu, mas sem um resultado que possa ser usado
+    duracao_ms: int | None = None  # só a chamada, sem a espera entre os pedidos
+
+
+def _milissegundos_desde(inicio: float) -> int:
+    return round((time.monotonic() - inicio) * 1000)
 
 
 def _em_json(categoria: str | None, confianca: float, justificativa: str) -> str:
@@ -78,6 +83,7 @@ class PalavrasChave:
     origem = "palavras_chave"
     modelo = "palavras-chave"
     versao = "1"  # mude ao alterar a lista, para as contas serem processadas de novo
+    limite_padrao = "0.80"
 
     NA_DESCRICAO = 0.90
     SO_NO_FORNECEDOR = 0.60
@@ -123,6 +129,10 @@ Responda com:
 
 VERSAO_DO_PROMPT = "1"  # mude junto com as instruções, para as contas serem processadas de novo
 
+# Escolhido com as contas de janeiro a agosto e o Gemini: com 0,80, cinco categorias erradas eram
+# aprovadas sem aviso; com 0,90, duas; com 0,95, nenhuma. O Claude usa o mesmo, ainda sem medição.
+LIMITE_DO_MODELO = "0.95"
+
 
 def _instrucoes(pedido: Pedido) -> str:
     categorias = "\n".join(f"- {codigo}: {nome}" for codigo, nome in pedido.categorias)
@@ -161,6 +171,7 @@ PROBLEMAS_CLAUDE = {
 class Claude:
     origem = "modelo"
     versao = VERSAO_DO_PROMPT
+    limite_padrao = LIMITE_DO_MODELO
     MODELO_PADRAO = "claude-haiku-5-5"
 
     def __init__(self, modelo: str, chave: str = "", cliente: anthropic.Anthropic | None = None):
@@ -169,6 +180,7 @@ class Claude:
         self.cliente = cliente or anthropic.Anthropic(api_key=chave, timeout=60, max_retries=2)
 
     def categorizar(self, pedido: Pedido) -> Resposta:
+        inicio = time.monotonic()
         try:
             mensagem = self.cliente.messages.create(
                 model=self.modelo,
@@ -188,6 +200,7 @@ class Claude:
         except anthropic.APIError as erro:
             raise FalhaDoModelo("a API devolveu uma resposta que não pôde ser lida") from erro
 
+        duracao = _milissegundos_desde(inicio)
         texto = "".join(bloco.text for bloco in mensagem.content if bloco.type == "text")
         problema = ""
         if mensagem.stop_reason != "end_turn":
@@ -196,7 +209,7 @@ class Claude:
                 mensagem.stop_reason, "o modelo não terminou a resposta"
             )
         uso = mensagem.usage
-        return Resposta(texto, uso.input_tokens, uso.output_tokens, problema)
+        return Resposta(texto, uso.input_tokens, uso.output_tokens, problema, duracao)
 
 
 # Códigos do Gemini para conteúdo bloqueado. Repetir o mesmo pedido daria o mesmo resultado.
@@ -214,6 +227,7 @@ BLOQUEIOS_GEMINI = {
 class Gemini:
     origem = "modelo"
     versao = VERSAO_DO_PROMPT
+    limite_padrao = LIMITE_DO_MODELO
     MODELO_PADRAO = "gemini-3.5-flash-lite"
 
     def __init__(
@@ -246,6 +260,7 @@ class Gemini:
 
     def categorizar(self, pedido: Pedido) -> Resposta:
         self._esperar_a_vez()
+        inicio = time.monotonic()
         try:
             interacao = self.cliente.interactions.create(
                 model=self.modelo,
@@ -271,6 +286,7 @@ class Gemini:
         except erros_gemini.APIError as erro:
             raise FalhaDoModelo("a API devolveu uma resposta que não pôde ser lida") from erro
 
+        duracao = _milissegundos_desde(inicio)
         concluida = interacao.status == "completed"
         uso = interacao.usage
         entrada = saida = 0
@@ -282,6 +298,7 @@ class Gemini:
             entrada,
             saida,
             "" if concluida else "o modelo não terminou a resposta",
+            duracao,
         )
 
 
@@ -299,6 +316,7 @@ class Simulado:
 
     origem = "simulado"
     modelo = "simulado"
+    limite_padrao = "0.80"
 
     def __init__(self, responder: Callable[[Pedido], Resposta] | None = None, versao: str = "1"):
         self.responder = responder or self._em_duvida
@@ -313,6 +331,18 @@ class Simulado:
 
 
 Categorizador = PalavrasChave | Gemini | Claude | Simulado
+
+
+def limite_de(categorizador: Categorizador) -> Decimal:
+    """O limite é de cada versão, porque a confiança de cada uma segue uma escala própria."""
+    texto = settings.CATEGORIZACAO_LIMITE or categorizador.limite_padrao
+    try:
+        limite = Decimal(texto)
+        if 0 <= limite <= 1:
+            return limite
+    except InvalidOperation:  # também é o erro de comparar NaN
+        pass
+    raise ConfiguracaoInvalida("CATEGORIZACAO_LIMITE deve ser um número de 0 a 1, como 0.95.")
 
 
 def criar_categorizador() -> Categorizador:

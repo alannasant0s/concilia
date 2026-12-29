@@ -51,6 +51,8 @@ Nos dados do projeto, 509 dos 510 casos bateram com o gabarito. O outro ficou em
 - **Nada é cobrado duas vezes.** Uma conta já respondida por um modelo e uma versão do prompt não é enviada de novo. Os tokens de cada chamada ficam registrados.
 - **O texto da conta não é confiável.** Fornecedor e descrição vão como dados em JSON, e o formato da resposta só permite categorias que existem. Mesmo assim, a resposta é conferida ao chegar.
 - **Duas decisões ao mesmo tempo não se sobrepõem.** O formulário leva a decisão que a pessoa viu. Se ela mudou, a tela pede uma nova conferência.
+- **Limite de confiança por versão.** As palavras-chave usam 0,80 e os modelos, 0,95, porque cada versão segue uma escala própria. O limite do modelo foi escolhido com as 336 contas de janeiro a agosto, antes de enviar as de setembro a dezembro. Nelas, o Gemini acertou 326 categorias. Com 0,80, 5 erros seriam aprovados sem aviso e 9 contas iriam para revisão; com 0,90, seriam 2 e 12; com 0,95, nenhum e 30.
+- **Mudar o limite não chama a API.** As respostas guardadas são julgadas de novo, e a decisão anterior continua no histórico.
 - **Limitação das palavras-chave.** Os textos fictícios usam os mesmos modelos de frase o ano todo, e as palavras foram escritas por quem conhecia esses modelos. O acerto delas nos dados de teste tende a ser maior do que seria em uma empresa real.
 
 ## Revisão humana

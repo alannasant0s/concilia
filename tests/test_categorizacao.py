@@ -48,7 +48,7 @@ def atual(conta):
 
 
 def test_sugestao_confiante_e_aceita_com_rastro(contas):
-    simulado = Simulado(lambda pedido: Resposta(texto(), 700, 60))
+    simulado = Simulado(lambda pedido: Resposta(texto(), 700, 60, duracao_ms=850))
     resumo = categorizar(simulado)
 
     assert (resumo.aprovadas, resumo.em_revisao) == (5, 0)
@@ -58,6 +58,7 @@ def test_sugestao_confiante_e_aceita_com_rastro(contas):
     assert (decisao.origem, decisao.modelo, decisao.versao) == (Origem.SIMULADO, "simulado", "1")
     assert (decisao.confianca, decisao.limite) == (Decimal("0.95"), Decimal("0.80"))
     assert (decisao.tokens_entrada, decisao.tokens_saida) == (700, 60)
+    assert decisao.duracao_ms == 850
     assert decisao.criada_em and decisao.usuario is None
 
 
@@ -99,6 +100,41 @@ def test_versao_nova_guarda_a_sugestao_anterior(contas):
     assert (antiga.atual, nova.atual) == (False, True)
     assert antiga.categoria.codigo == "3.02"
     assert antiga.substituida_em
+
+
+def test_limite_novo_reavalia_sem_chamar_o_modelo_de_novo(contas, settings):
+    chamadas = []
+    simulado = Simulado(lambda p: chamadas.append(1) or Resposta(texto(confianca=0.9), 700, 60))
+    categorizar(simulado)
+    settings.CATEGORIZACAO_LIMITE = "0.95"
+
+    resumo = categorizar(simulado)
+
+    assert (len(chamadas), resumo.reavaliadas, resumo.processadas) == (5, 5, 0)
+    antiga, nova = Categorizacao.objects.filter(conta=contas[0]).order_by("id")
+    assert (antiga.situacao, antiga.atual) == (Situacao.APROVADA, False)
+    assert (nova.situacao, nova.atual) == (Situacao.REVISAO, True)
+    assert nova.motivos == ["confiança 0,90 abaixo do limite 0,95"]
+    assert (nova.limite, nova.categoria) == (Decimal("0.95"), antiga.categoria)
+    assert nova.tokens_entrada == 0  # nada foi cobrado de novo
+    assert categorizar(simulado).reavaliadas == 0
+
+    settings.CATEGORIZACAO_LIMITE = "0.80"
+    categorizar(simulado)
+    assert atual(contas[0]).situacao == Situacao.APROVADA
+    assert atual(contas[0]).motivos == []
+
+
+def test_limite_novo_nao_mexe_na_decisao_de_uma_pessoa(contas, settings, django_user_model):
+    pessoa = django_user_model.objects.create_user("ana")
+    simulado = Simulado(lambda p: Resposta(texto(confianca=0.9)))
+    categorizar(simulado)
+    agua = CategoriaContabil.objects.get(codigo="3.03")
+    registrar_decisao_humana(contas[0], agua, pessoa, "", atual(contas[0]).pk)
+    settings.CATEGORIZACAO_LIMITE = "0.95"
+
+    assert categorizar(simulado).reavaliadas == 4
+    assert atual(contas[0]).usuario == pessoa
 
 
 def fora_do_ar(pedido):

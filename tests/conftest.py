@@ -8,4 +8,4 @@ def sem_api_real(settings):
     settings.CATEGORIZACAO_MODELO = ""
     settings.ANTHROPIC_API_KEY = ""
     settings.GEMINI_API_KEY = ""
-    settings.CATEGORIZACAO_LIMITE = "0.80"
+    settings.CATEGORIZACAO_LIMITE = ""  # cada versão usa o seu limite

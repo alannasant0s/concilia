@@ -92,7 +92,7 @@ PASTA_BOLETOS = BASE_DIR / "dados" / "boletos"
 # Categorização: palavras_chave, gemini, claude ou simulado.
 CATEGORIZADOR = os.environ.get("CATEGORIZADOR", "palavras_chave")
 CATEGORIZACAO_MODELO = os.environ.get("CATEGORIZACAO_MODELO", "")
-CATEGORIZACAO_LIMITE = os.environ.get("CATEGORIZACAO_LIMITE", "0.80")
+CATEGORIZACAO_LIMITE = os.environ.get("CATEGORIZACAO_LIMITE", "")
 CATEGORIZACAO_POR_MINUTO = os.environ.get("CATEGORIZACAO_POR_MINUTO", "10")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")

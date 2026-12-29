@@ -17,6 +17,7 @@ from apps.categorizacao.categorizadores import (
     Pedido,
     Simulado,
     criar_categorizador,
+    limite_de,
 )
 from apps.categorizacao.validacao import interpretar
 from gerador.catalogo import CATEGORIAS
@@ -311,7 +312,31 @@ def test_gemini_respeita_o_ritmo_do_plano_gratuito():
     assert 5 < pausa <= 6
 
 
+def test_modelos_medem_o_tempo_da_chamada_sem_a_espera():
+    respostas = [
+        gemini(lambda _: httpx2.Response(200, json=interacao())).categorizar(pedido("Luz")),
+        claude(lambda _: httpx2.Response(200, json=corpo([]))).categorizar(pedido("Luz")),
+    ]
+    for recebida in respostas:
+        assert 0 <= recebida.duracao_ms < 5000
+
+
 # Escolha da versão pelo .env
+
+
+def test_cada_versao_tem_o_seu_limite(settings):
+    """A confiança das palavras-chave e a do modelo não estão na mesma escala."""
+    assert limite_de(PalavrasChave()) == Decimal("0.80")
+    assert limite_de(gemini(None)) == Decimal("0.95")
+    settings.CATEGORIZACAO_LIMITE = "0.70"
+    assert limite_de(PalavrasChave()) == Decimal("0.70")
+
+
+@pytest.mark.parametrize("limite", ["abc", "1.5", "NaN"])
+def test_limite_invalido_e_recusado(settings, limite):
+    settings.CATEGORIZACAO_LIMITE = limite
+    with pytest.raises(ConfiguracaoInvalida, match="CATEGORIZACAO_LIMITE"):
+        limite_de(PalavrasChave())
 
 
 def test_versao_e_escolhida_pela_configuracao(settings):

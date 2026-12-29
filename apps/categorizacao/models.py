@@ -44,6 +44,9 @@ class Categorizacao(models.Model):
     )
     tokens_entrada = models.PositiveIntegerField("tokens de entrada", default=0)
     tokens_saida = models.PositiveIntegerField("tokens de saída", default=0)
+    duracao_ms = models.PositiveIntegerField(
+        "tempo da chamada (ms)", null=True, blank=True, help_text="Vazio quando não foi medido."
+    )
 
     # Preenchidos quando uma pessoa decide.
     usuario = models.ForeignKey(
